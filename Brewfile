@@ -171,7 +171,6 @@ brew "whisper-cpp"
 # REVIEW: heavier ML bits
 # brew "llmfit"
 # brew "mlx-lm"
-# brew "pi-coding-agent"
 
 # ============================================================================
 # Files / archives / search

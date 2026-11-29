@@ -347,8 +347,6 @@ brew "pandoc"
 brew "parsedmarc"
 # Open-source vector similarity search for Postgres
 brew "pgvector"
-# AI agent toolkit
-brew "pi-coding-agent"
 # Execute binaries from Python packages in isolated environments
 brew "pipx"
 # Print info and check PNG, JNG, and MNG files
@@ -786,7 +784,6 @@ cargo "cargo-edit"
 cargo "scope-tui"
 uv "aider-chat"
 uv "osxphotos"
-npm "@earendil-works/pi-coding-agent"
 npm "@gsd-build/sdk"
 npm "corepack"
 npm "install"
