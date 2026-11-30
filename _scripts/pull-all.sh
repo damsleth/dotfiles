@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# pull-all — git pull every repo directly under ~/code (or $CODE_DIR).
+# pull-all — git pull every repo directly under ~/code (or $CODE_DIR),
+# plus any existing dirs in $EXTRA_REPOS (default: ~/brain/ledger, the ledger-notes repo).
 #
 # Usage: pull-all [-j N]
 #   -j N    run up to N pulls in parallel (default: 6)
@@ -9,6 +10,7 @@
 set -uo pipefail
 
 CODE_DIR="${CODE_DIR:-$HOME/code}"
+EXTRA_REPOS="${EXTRA_REPOS:-$HOME/brain/ledger}"
 JOBS=6
 
 while getopts ":j:h" opt; do
@@ -80,6 +82,7 @@ printf "%spull-all%s  %s(code=%s, jobs=%s)%s\n" \
   "$C_BOLD" "$C_RST" "$C_DIM" "$CODE_DIR" "$JOBS" "$C_RST"
 
 mapfile -t repos < <(find "$CODE_DIR" -mindepth 1 -maxdepth 1 -type d -not -name '.*' | sort)
+for r in $EXTRA_REPOS; do [ -d "$r" ] && repos+=("$r"); done
 
 if command -v xargs >/dev/null 2>&1 && [ "$JOBS" -gt 1 ]; then
   printf '%s\n' "${repos[@]}" | xargs -I{} -P "$JOBS" bash -c 'pull_one "$@"' _ {}
