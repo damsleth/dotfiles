@@ -12,6 +12,11 @@ if [[ "$OSTYPE" == darwin* ]]; then
   unset _op_sock
 fi
 
+# Non-interactive shells skip env.zsh, so `ssh host omp …` found neither omp nor
+# the `bun` its `#!/usr/bin/env bun` shim needs. -U keeps env.zsh from duplicating.
+typeset -U path
+path=("$HOME/.local/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/bun/bin" $path)
+
 # Machine-local, gitignored env file for non-critical tokens (plain KEY=value
 # lines, auto-exported). Lets you keep e.g. THINGS_AUTH_TOKEN out of every-shell
 # `secret NAME` 1Password prompts. Raw values stay out of git; 1Password remains
