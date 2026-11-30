@@ -94,3 +94,4 @@ warp/.warp/keybindings.yaml
 private/
 # overlay symlink -> ../dotfiles-private/private (never track in public)
 /private
+*.lock
