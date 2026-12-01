@@ -60,8 +60,8 @@ that need the layers source the loader guarded: `[ -r "$l" ] && . "$l"`
 (sourcing a missing file exits macOS bash 3.2 under `set -e`, even with `|| :`).
 
 **App-owned files** (the app rewrites them: kitty theme/resize state, btop,
-karabiner, cmux, herdr, lazyvim.json, VS Code settings, `~/.zshrc`; in the
-private repo Claude settings, omp `config.yml`, teaminal, yaams, lazy-lock) are
+karabiner, cmux, herdr, lazyvim.json, VS Code settings, `~/.zshrc`; plus the
+private overlay's own app-owned files) are
 not tracked. Renderers in `_scripts/apply.d/` (both repos) produce them:
 - apps with includes get an untracked overlay rendered from settings (kitty
   `include local.conf`, ghostty `config-file = ?local.conf`, omp `PI_CONFIG_FILES`);
