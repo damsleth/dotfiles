@@ -32,6 +32,7 @@ link_missing() {  # link_missing REPO: stow packages in use (or dotconf) that ha
   for pkg in $(git -C "$repo" ls-files | awk -F/ 'NF > 1 && $1 !~ /^[._]/ {print $1}' | sort -u); do
     used=0; missing=0
     while IFS= read -r f; do
+      case ${f##*/} in README*|LICENSE*|COPYING) continue ;; esac  # stow's built-in ignores: never linked
       t="$HOME/${f#"$pkg"/}"
       if [[ -L $t ]]; then used=1; elif [[ ! -e $t ]]; then missing=1; fi
     done < <(git -C "$repo" ls-files -- "$pkg")
