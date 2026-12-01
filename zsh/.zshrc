@@ -12,4 +12,4 @@ source "$ZSH_CONFIG_DIR/late.zsh"
 export PATH="$HOME/.local/bin:$PATH"
 # <<< Codex installer <<<
 
-. "$HOME/.local/share/../bin/env"
+if [ -f "$HOME/.local/bin/env" ]; then . "$HOME/.local/bin/env"; fi
