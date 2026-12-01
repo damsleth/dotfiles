@@ -1,0 +1,10 @@
+{
+  "breadcrumbs.enabled": true,
+  "editor.tabSize": 2,
+  "editor.minimap.enabled": false,
+  "git.autofetch": true,
+  "workbench.startupEditor": "none",
+  "window.autoDetectColorScheme": true,
+  "workbench.preferredLightColorTheme": "Bluloco Light",
+  "workbench.preferredDarkColorTheme": "Bluloco Light"
+}

@@ -64,5 +64,5 @@ fi
 echo
 echo "[ok] imported. next steps:"
 echo "  1. review $DEST_REL for secrets/state/caches; delete what shouldn't be tracked"
-echo "  2. optionally add \"$TOOL\" to COMMON_PACKAGES in bootstrap.sh"
+echo "  2. optionally add \"$TOOL\" to the package catalog in _scripts/dotfiles-wizard.sh"
 echo "  3. git add $TOOL && git commit -m \"feat: add $TOOL package\""

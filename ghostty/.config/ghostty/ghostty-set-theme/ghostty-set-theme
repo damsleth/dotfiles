@@ -6,15 +6,11 @@
 
 set -euo pipefail
 
-XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config"
-APP_CONFIG="$HOME/Library/Application Support/com.mitchellh.ghostty/config"
-if [[ -f "$XDG_CONFIG" ]]; then
-  CONFIG="$XDG_CONFIG"
-elif [[ -f "$APP_CONFIG" ]]; then
-  CONFIG="$APP_CONFIG"
-else
-  CONFIG="$XDG_CONFIG"
-fi
+loader="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+# shellcheck source=/dev/null
+[[ ! -r $loader ]] || DOTFILES_KEEP_ENV=1 . "$loader"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/local.conf"
+mkdir -p "$(dirname "$CONFIG")"
 
 slot=""
 case "${1:-}" in
@@ -29,21 +25,26 @@ if [[ -z "$theme" ]]; then
 fi
 
 if [[ -z "$slot" ]]; then
-  appearance=$(defaults read -g AppleInterfaceStyle 2>/dev/null || echo "Light")
-  if [[ "$appearance" == "Dark" ]]; then slot="dark"; else slot="light"; fi
+  if command -v appearance >/dev/null 2>&1; then
+    slot=$(appearance)
+  elif [[ ${APPEARANCE:-auto} == light || ${APPEARANCE:-auto} == dark ]]; then
+    slot=$APPEARANCE
+  elif [[ $(uname -s) == Darwin && $(defaults read -g AppleInterfaceStyle 2>/dev/null || :) != Dark ]]; then
+    slot=light
+  else
+    slot=dark
+  fi
 fi
 
-if [[ ! -f "$CONFIG" ]]; then
-  echo "ghostty config not found at: $CONFIG" >&2
-  exit 1
-fi
 
-current=$(grep -E '^[[:space:]]*theme[[:space:]]*=' "$CONFIG" | tail -n1 || true)
-if [[ -z "$current" ]]; then
-  # Initialize a theme line if none exists yet.
-  printf '\ntheme = light:%s,dark:%s\n' "$theme" "$theme" >> "$CONFIG"
-  current=$(grep -E '^[[:space:]]*theme[[:space:]]*=' "$CONFIG" | tail -n1)
-fi
+if command -v dotfiles >/dev/null 2>&1; then
+  if [[ "$slot" == light ]]; then key=THEME_LIGHT_GHOSTTY; else key=THEME_DARK_GHOSTTY; fi
+  dotfiles set "$key" "$theme" --no-apply
+  dotfiles apply ghostty
+else
+  [[ -f "$CONFIG" ]] || : > "$CONFIG"
+  current=$(grep -E '^[[:space:]]*theme[[:space:]]*=' "$CONFIG" | tail -n1 || true)
+  [[ -n "$current" ]] || current="theme = light:${THEME_LIGHT_GHOSTTY:-3024 Day},dark:${THEME_DARK_GHOSTTY:-Adwaita Dark}"
 
 # Parse "theme = light:X,dark:Y" or single-theme forms.
 value="${current#*=}"
@@ -72,11 +73,13 @@ new_line="theme = light:${light_part},dark:${dark_part}"
 tmp=$(mktemp)
 awk -v new="$new_line" '
   BEGIN { replaced = 0 }
-  /^[[:space:]]*theme[[:space:]]*=/ && !replaced { print new; replaced = 1; next }
+  /^[[:space:]]*theme[[:space:]]*=/ { if (!replaced) print new; replaced = 1; next }
   { print }
+  END { if (!replaced) print new }
 ' "$CONFIG" > "$tmp"
 
-mv "$tmp" "$CONFIG"
+  mv "$tmp" "$CONFIG"
+fi
 
 # Trigger reload by sending Cmd+Shift+, to Ghostty.
 osascript <<'OSA' >/dev/null 2>&1 || true

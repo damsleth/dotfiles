@@ -8,7 +8,7 @@
 # auto-switches (and installs on demand) the version that project needs. So a
 # fresh box only needs the current default; per-project majors arrive when used.
 #
-# v26 matches the version pinned in zsh/.zshrc. Bump this when you move majors.
+# Bump the default when you move Node majors.
 #
 # Refresh from current machine state:
 #   fnm list | awk '/v[0-9]/{print $NF}' > _scripts/fnm-versions.txt

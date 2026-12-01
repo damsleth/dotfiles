@@ -18,6 +18,13 @@
 # Requires a working SSH agent / 1Password SSH agent (see ssh/.ssh/config).
 
 set -euo pipefail
+if [ -z "${CODE_DIR:-}" ] || [ -z "${OP_AGENT_SOCK:-}" ]; then
+    _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+    if [ -r "$_l" ]; then
+        # shellcheck source=../dotconf/.config/dotfiles/load.sh
+        DOTFILES_KEEP_ENV=1 . "$_l"
+    fi
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -65,7 +72,7 @@ fi
 # a working agent. On a fresh Mac the user has to (a) open 1Password, (b) sign in,
 # (c) enable Developer -> SSH Agent before the socket appears. If we run before
 # that, every clone fails. Block once and let the user fix it before retrying.
-agent_sock="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+agent_sock="${OP_AGENT_SOCK:-$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock}"
 if [[ "$(uname -s)" == "Darwin" ]] && [[ $DRY_RUN -eq 0 ]] && [[ ! -S "$agent_sock" ]]; then
     cat <<'EOF'
 

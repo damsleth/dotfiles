@@ -9,13 +9,15 @@ esac
 export ZSH_OS
 
 # Locate Homebrew prefix (Apple Silicon, Intel mac, or Linuxbrew). Empty if not installed.
-HOMEBREW_PREFIX=""
-for _brew_candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
-    if [[ -x "$_brew_candidate/bin/brew" ]]; then
-        HOMEBREW_PREFIX="$_brew_candidate"
-        break
-    fi
-done
+HOMEBREW_PREFIX="${HOMEBREW_PREFIX:-$(command brew --prefix 2>/dev/null)}"
+if [[ -z "$HOMEBREW_PREFIX" ]]; then
+    for _brew_candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        if [[ -x "$_brew_candidate/bin/brew" ]]; then
+            HOMEBREW_PREFIX="$_brew_candidate"
+            break
+        fi
+    done
+fi
 unset _brew_candidate
 export HOMEBREW_PREFIX
 
@@ -34,13 +36,13 @@ fi
 
 # SSLKEYLOGFILE logs TLS session keys - security risk, disabled unless debugging
 # export SSLKEYLOGFILE=$HOME/.sslkey.log
-LC_COLLATE="en_US.UTF-8"
-LC_CTYPE="en_US.UTF-8"
-LC_MESSAGES="en_US.UTF-8"
-LC_MONETARY="en_US.UTF-8"
-LC_NUMERIC="en_US.UTF-8"
-LC_TIME="en_US.UTF-8"
-LC_ALL="en_US.UTF-8"
+export LC_COLLATE="en_US.UTF-8"
+export LC_CTYPE="en_US.UTF-8"
+export LC_MESSAGES="en_US.UTF-8"
+export LC_MONETARY="en_US.UTF-8"
+export LC_NUMERIC="en_US.UTF-8"
+export LC_TIME="en_US.UTF-8"
+export LC_ALL="en_US.UTF-8"
 CASE_SENSITIVE="false"
 HYPHEN_INSENSITIVE="true"
 ZSH_DISABLE_COMPFIX="true"
@@ -58,14 +60,10 @@ setopt HIST_IGNORE_SPACE
 setopt SHARE_HISTORY
 setopt EXTENDED_HISTORY
 
-OLLAMA_ORIGINS="app://obsidian.md*"
-OLLAMA_MODELS="~/.ollama/models"
-# claude code enable use of language servers
-ENABLE_LSP_TOOL=1
-
-# export VISUAL='code-insiders -w' # use C-x C-e to edit current terminal input in VSCode. so nice!
-export VISUAL='nvim' # use C-x C-e to edit current terminal input
-export SSH_KEY_PATH="~/.ssh/dsa_id"
+export OLLAMA_ORIGINS="app://obsidian.md*"
+export OLLAMA_MODELS="$HOME/.ollama/models"
+export ENABLE_LSP_TOOL=1
+export SSH_KEY_PATH="$HOME/.ssh/dsa_id"
 # whisper-cpp Metal resources (macOS only, requires brew install whisper-cpp)
 if (( $+commands[brew] )) && brew --prefix whisper-cpp &>/dev/null; then
     export GGML_METAL_PATH_RESOURCES="$(brew --prefix whisper-cpp)/share/whisper-cpp"
@@ -107,7 +105,8 @@ export PLATFORMIO_CORE_DIR="$XDG_DATA_HOME/platformio"
 export IDF_TOOLS_PATH="$XDG_DATA_HOME/espressif"
 export AZURE_CONFIG_DIR="$XDG_CONFIG_HOME/azure"
 export SHELL_SESSION_DIR="$XDG_STATE_HOME/zsh/sessions"
-export TERMINFO="$XDG_DATA_HOME/terminfo"
+export TERMINFO="$HOME/.terminfo"
+export TERMINFO_DIRS="$HOME/.terminfo:"
 
 export LESS="-R"
 export FZF_DEFAULT_COMMAND="fd . $HOME"
@@ -125,7 +124,7 @@ export REA_NATIVE_PROVIDER=ghidra
 
 
 # FNM - Fast Node Manager
-FNM_RESOLVE_ENGINES=true
+export FNM_RESOLVE_ENGINES=true
 
 # PATHS
 # Keep PATH/path tied, exported, and unique across both array and string updates.

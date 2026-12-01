@@ -15,7 +15,13 @@ for arg in "$@"; do
     esac
 done
 
-export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+brew_prefix="${HOMEBREW_PREFIX:-$(brew --prefix 2>/dev/null || :)}"
+if [[ -z "$brew_prefix" ]]; then
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
+fi
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin${brew_prefix:+:$brew_prefix/bin:$brew_prefix/sbin}:/usr/local/bin:$PATH"
 
 info() { echo "[tool] $*"; }
 warn() { echo "[warn] $*" >&2; }

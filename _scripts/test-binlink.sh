@@ -74,5 +74,11 @@ drive(["j", "j", "o", "\r"]); assert os.readlink(H + "/bin/b") == H + "/src/scri
 drive(["j", "j", "j", "r", "\r"], prompts=["gone"])                    # row 3: tool, linked as tool
 assert os.readlink(H + "/bin/gone") == H + "/src/scripts/tool" and not os.path.lexists(H + "/bin/tool")
 assert b.broken_links(["~/src/scripts"]) == []
+
+# A corrupt config is never replaced, even if the user applies changes.
+b.CONFIG_PATH.write_text('{broken')
+assert b.load_config()["folders"]
+b.save_config({"folders": []})
+assert b.CONFIG_PATH.read_text() == '{broken'
 PY
 echo "binlink self-check: OK"

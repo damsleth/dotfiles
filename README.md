@@ -28,12 +28,13 @@ for the interactive picker. Want the full machine (Homebrew + toolchains)? See
 
 ## Structure
 
-Each top-level directory is a **stow package** except `_scripts/` and `_docs/`.
+Each top-level directory is a **stow package** except `_scripts/`, `_docs/` and `_base/`.
 Package contents mirror the home directory structure.
 
 ```
 dotfiles/
-├── zsh/          → ~/.zshrc, ~/.config/zsh/        (Starship prompt, aliases, functions)
+├── dotconf/      → ~/.config/dotfiles/              (settings layers, see below)
+├── zsh/          → ~/.zshenv, ~/.config/zsh/        (Starship prompt, aliases, functions)
 ├── vim/          → ~/.vimrc
 ├── nvim/         → ~/.config/nvim/                 (LazyVim-based)
 ├── npm/          → ~/.config/npm/npmrc
@@ -49,12 +50,31 @@ dotfiles/
 ├── vscode/       → ~/Library/.../Code/User/        (macOS, opt-in)
 ├── ssh/          → ~/.ssh/config                   (generic template, no keys/hosts)
 ├── hushlogin/    → ~/.hushlogin
+├── _base/        → seeds for app-owned configs     (not stowed)
 ├── _scripts/     → helper scripts                  (not stowed)
 └── _docs/        → package notes                   (not stowed)
 ```
 
 Personal packages are **not** in this repo — they live in a separate private overlay.
 On macOS, the bootstrap runs `private/Brewfile` after the public `Brewfile` when present.
+
+## Changing settings
+
+Theme, fonts, opacity, editor, model names, paths and ports live in one set of
+layered files, not in the configs and scripts that use them:
+
+```bash
+dotfiles list                      # every setting, its value, and where it comes from
+dotfiles set FONT_SIZE 16          # this machine only (~/.config/dotfiles/local.env)
+dotfiles set MODEL_FAST haiku --sync   # all machines (private repo's personal.env)
+dotfiles unset FONT_SIZE           # back to the default
+dotfiles apply                     # re-render app configs (runs after set/unset and git pull)
+```
+
+Defaults are in `dotconf/.config/dotfiles/defaults.d/`. Configs the apps rewrite
+themselves (kitty theme state, btop, karabiner, VS Code settings, `~/.zshrc`…)
+are not tracked: `dotfiles apply` renders or seeds them, so the repo stays
+clean when you change a setting in an app's UI.
 
 ## Prerequisites
 

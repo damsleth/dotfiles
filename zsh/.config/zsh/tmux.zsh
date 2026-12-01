@@ -14,7 +14,7 @@ unset TMUX
 # attach to or create a new tmux session: tmux -CC attach -t <session_name> || tmux -CC new -s <session_name>
 # mnemonic: "ta" for "tmux-attach"
 tmux-attach(){
-    session_name="${1:=kmux}"
+    session_name="${1:-${TMUX_DEFAULT_SESSION:-kmux}}"
     tmux -CC new -A -s "${session_name}"
 }
 alias ta='tmux-attach'

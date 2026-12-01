@@ -1,4 +1,5 @@
 if exists('+viminfofile')
+  silent! call mkdir(expand('~/.local/state/vim'), 'p')
   set viminfofile=~/.local/state/vim/viminfo
 endif
 

@@ -8,6 +8,7 @@ Thumbs.db
 *.env
 .env.*
 !.env.example
+!dotconf/.config/dotfiles/defaults.d/*.env
 .netrc
 .npmrc
 .pypirc
@@ -95,3 +96,19 @@ private/
 # overlay symlink -> ../dotfiles-private/private (never track in public)
 /private
 *.lock
+
+# App-owned and rendered configuration
+kitty/.config/kitty/resize-window.json*
+kitty/.config/kitty/*-theme.auto.conf
+kitty/.config/kitty/local.conf
+ghostty/.config/ghostty/local.conf
+karabiner/.config/karabiner/karabiner.json*
+btop-*/.config/btop/btop.conf
+nvim/.config/nvim/lazyvim.json
+nvim/.config/nvim/lua/dotfiles-theme.lua
+vscode/Library/Application Support/Code/User/settings.json
+cmux/.config/cmux/cmux.json
+herdr/.config/herdr/config.toml
+# machine-local: installers append to it; rendered by _scripts/apply.d/00-zshrc.sh
+zsh/.zshrc
+__pycache__/

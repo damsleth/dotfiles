@@ -89,7 +89,16 @@ CATEGORIES: list[tuple[str, str, list[tuple[str, str, bool]]]] = [
     ]),
 ]
 
-DEFAULT_SCAN_ROOTS = ["~/code"]
+def _default_scan_root() -> str:
+    if os.environ.get("CODE_DIR"):
+        return os.environ["CODE_DIR"]
+    loader = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "dotfiles/load.sh"
+    if loader.is_file():
+        return subprocess.check_output(["sh", "-c", '. "$1"; printf "%s" "${CODE_DIR:-$HOME/code}"', "sh", str(loader)], text=True)
+    return "~/code"
+
+
+DEFAULT_SCAN_ROOTS = [_default_scan_root()]
 
 # scan target -> artifact dir patterns; one find per scan root covers all of them
 ARTIFACTS = {

@@ -2,7 +2,6 @@
 # by @damsleth  --   Last updated 2025-10-23
 
 ZSH_CONFIG_DIR="${ZSH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/zsh}"
-DEFAULT_USER="damsleth" # set this to your own username
 
 # VSCode shell integration, only loads if inside a VSCode terminal
 # NOTE: this skips the rest of the .zshrc loading, because it interferes with the AI integration
@@ -49,9 +48,9 @@ fi
 zmodload zsh/datetime
 
 # Set to 1 to time sourcing of files and output after loading - 0 to disable
-TIME_SOURCING_ENABLED=0
+: ${TIME_SOURCING_ENABLED:=0}
 # Set to 1 to output each file load time as it's sourced - 0 to disable
-TIME_SOURCING_VERBOSE=0
+: ${TIME_SOURCING_VERBOSE:=0}
 
 # Array to store file loading times
 declare -A load_times
@@ -111,7 +110,7 @@ main_zshrc_timing "$ZSH_CONFIG_DIR/source.zsh"
 main_zshrc_timing "$ZSH_CONFIG_DIR/ghcs.zsh"
 
 # Completions
-main_zshrc_timing "$ZSH_CONFIG_DIR/comp.zsh"
+[[ -o interactive ]] && main_zshrc_timing "$ZSH_CONFIG_DIR/comp.zsh"
 
 # On-demand 1Password secret retrieval (`secret NAME`). After comp.zsh so compdef exists.
 [[ -r "$ZSH_CONFIG_DIR/secrets.zsh" ]] && main_zshrc_timing "$ZSH_CONFIG_DIR/secrets.zsh"

@@ -13,4 +13,4 @@
 export FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT=1
 
 # Extra terminfo search path (kitty/ghostty custom entries)
-export TERMINFO_DIRS="$HOME/.config/terminfo:"
+export TERMINFO_DIRS="$HOME/.terminfo:"

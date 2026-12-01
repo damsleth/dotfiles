@@ -11,8 +11,8 @@ This is @damsleth's personal dotfiles repo, managed with GNU Stow.
 
 ## Repo structure
 
-Every top-level directory (except `_scripts/` and `_docs/`) is a **stow package**.
-Each package mirrors the home directory - e.g., `zsh/.zshrc` maps to `~/.zshrc`.
+Every top-level directory (except `_scripts/`, `_docs/` and `_base/`) is a **stow package**.
+Each package mirrors the home directory - e.g., `vim/.vimrc` maps to `~/.vimrc`.
 
 ```
 dotfiles/
@@ -20,7 +20,12 @@ dotfiles/
 │   ├── .somerc       # maps to ~/.somerc
 │   └── .config/      # maps to ~/.config/
 │       └── <tool>/
+├── dotconf/          # settings layers → ~/.config/dotfiles/ (see "Settings")
+├── _base/            # tracked seeds/bases for app-owned files (never stowed)
 ├── _scripts/         # helper scripts (bootstrap-fresh, macos, dock, etc.)
+│   ├── dotfiles.sh   # `dotfiles` settings CLI
+│   ├── lib/          # dotconf.sh helpers for renderers
+│   └── apply.d/      # renderers run by `dotfiles apply`
 ├── _docs/            # package notes that should not be stowed
 ├── Brewfile          # curated install manifest for `brew bundle`
 ├── Brewfile.full     # full machine dump (reference, do not run as-is)
@@ -29,6 +34,48 @@ dotfiles/
 ├── README.md
 └── AGENTS.md
 ```
+
+## Settings (one place) and app-owned files
+
+Logic never carries a value that changes or differs per machine; those live in
+layered `KEY=value` files that `~/.zshenv` exports into every zsh (and that bash
+hooks/scripts source via `~/.config/dotfiles/load.sh`). Later layers win:
+
+| Layer | Where | Tracked |
+|---|---|---|
+| `defaults.d/*.env` | `dotconf/.config/dotfiles/defaults.d/` (core, shell, models, terminal) | public repo |
+| `personal.env` | private repo `dotconf/.config/dotfiles/personal.env` | private repo |
+| `local.env` | `~/.config/dotfiles/local.env` | never (this machine) |
+| `derive.d/*.env` | keys computed from the above (always recomputed) | either repo |
+
+`dotfiles list|get KEY|set KEY VALUE [--sync]|unset KEY [--sync]|edit|apply [NAME]`
+(`_scripts/dotfiles.sh`, linked to `~/.local/bin/dotfiles` by bootstrap): `set`
+writes `local.env`, or `personal.env` with `--sync`, then runs `apply`.
+`appearance` (`_scripts/appearance.sh`) prints `dark|light` and honours
+`APPEARANCE`; theme-aware scripts use it.
+
+Rules for logic: read settings as `${KEY:-default}` with the same default as
+`defaults.d`, so a missing layer never breaks anything (rule 2). Bash scripts
+that need the layers source the loader guarded: `[ -r "$l" ] && . "$l"`
+(sourcing a missing file exits macOS bash 3.2 under `set -e`, even with `|| :`).
+
+**App-owned files** (the app rewrites them: kitty theme/resize state, btop,
+karabiner, cmux, herdr, lazyvim.json, VS Code settings, `~/.zshrc`; in the
+private repo Claude settings, omp `config.yml`, teaminal, yaams, lazy-lock) are
+not tracked. Renderers in `_scripts/apply.d/` (both repos) produce them:
+- apps with includes get an untracked overlay rendered from settings (kitty
+  `include local.conf`, ghostty `config-file = ?local.conf`, omp `PI_CONFIG_FILES`);
+- JSON apps get the tracked keys in `_base/<app>/` merged in (`dc_json_merge`,
+  base wins on its keys, the app's own keys stay);
+- the rest are seeded once from `_base/` (`dc_seed`).
+Renderers are idempotent, skip apps that aren't installed, and use
+`_scripts/lib/dotconf.sh`; `dc_materialize` turns old stow links into real
+files and recovers a link that dangles after pulling an untrack commit from git
+history. `_scripts/git-hooks/post-merge` (both repos; bootstrap sets
+`core.hooksPath`) runs `dotfiles apply` after every pull. Adding an app-owned
+file: untrack it, gitignore it, add a renderer. Self-check:
+`_scripts/test-dotfiles.sh`.
+
 
 ## Private overlay
 
@@ -106,8 +153,8 @@ _scripts/import-config.sh --home <name>     # ~/.<name>         -> <name> pkg
 _scripts/import-config.sh --dry-run <tool>  # preview
 ```
 
-After it runs: review the package for secrets/caches, optionally add the name
-to `COMMON_PACKAGES` in `bootstrap.sh`, then commit.
+After it runs: review the package for secrets/caches, optionally add it to the
+package catalog in `_scripts/dotfiles-wizard.sh`, then commit.
 
 Manual equivalent:
 
@@ -143,7 +190,10 @@ Restore flow on a fresh machine:
 ## Zsh config layout
 
 The `zsh` package manages:
-- `~/.zshrc` — entry point, sets `ZSH_CONFIG_DIR` and sources `_main.zsh`
+- `~/.zshrc` — machine-local, NOT stowed (installers append to it); created by
+  `_scripts/apply.d/00-zshrc.sh` to source `~/.config/zsh/rc.zsh`, the tracked
+  entry point that sets `ZSH_CONFIG_DIR` and sources `_main.zsh`/`late.zsh`
+- `~/.zshenv` — every zsh: loads the settings layers, 1Password agent socket, `~/.config/zsh/.env`
 - `~/.config/zsh/` — all modular zsh config files (Homebrew PATH is initialized from `env.zsh`):
   - `_main.zsh` — loader/orchestrator
   - `alias.zsh` — aliases
@@ -194,8 +244,8 @@ Two extra hooks tie the layers together:
 Helper scripts (executable, not stow packages):
 
 - `_scripts/whyslow.sh` - snapshots Mac CPU/memory/swap and pipes it to
-  `claude -p --model haiku --safe-mode --tools ""` for a short diagnosis
-  (`-n` prints the snapshot only; `WHYSLOW_MODEL` overrides the model).
+  `claude -p --model <model> --safe-mode --tools ""` for a short diagnosis
+  (`-n` prints the snapshot only; model is `WHYSLOW_MODEL`, then `MODEL_FAST`, then `haiku`).
   `--safe-mode` skips hooks, plugins, skills, MCP and CLAUDE.md but keeps
   OAuth; `--bare` would need `ANTHROPIC_API_KEY`.
 

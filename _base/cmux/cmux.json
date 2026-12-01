@@ -1,0 +1,57 @@
+{
+  "$schema": "https://raw.githubusercontent.com/manaflow-ai/cmux/main/web/data/cmux.schema.json",
+  "actions": {
+    "workspace": {
+      "title": "🧠",
+      "type": "workspace",
+      "workspace": {
+        "cwd": "",
+        "layout": {
+          "pane": {
+            "surfaces": [
+              {
+                "focus": true,
+                "name": "notes",
+                "type": "terminal"
+              },
+              {
+                "cwd": "",
+                "type": "terminal"
+              }
+            ]
+          }
+        },
+        "name": "🧠"
+      }
+    }
+  },
+  "activePaneBorderColor": "#5a9bff",
+  "customSidebars": {
+    "renderer": "inProcess"
+  },
+  "paneBorderColor": "#1a2440",
+  "schemaVersion": 1,
+  "shortcuts": {
+    "bindings": {
+      "canvasTidy": {
+        "first": {
+          "command": false,
+          "control": false,
+          "key": "",
+          "option": false,
+          "shift": false
+        }
+      },
+      "showHideAllWindows": {
+        "first": {
+          "command": true,
+          "control": true,
+          "key": "space",
+          "keyCode": 49,
+          "option": true,
+          "shift": false
+        }
+      }
+    }
+  }
+}

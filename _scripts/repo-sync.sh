@@ -6,6 +6,13 @@
 # Dirty / detached / no-upstream / deselected repos are reported and left untouched.
 
 set -uo pipefail
+if [ -z "${CODE_DIR:-}" ]; then
+  _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+  if [ -r "$_l" ]; then
+    # shellcheck source=../dotconf/.config/dotfiles/load.sh
+    DOTFILES_KEEP_ENV=1 . "$_l"
+  fi
+fi
 
 CODE_DIR="${CODE_DIR:-$HOME/code}"
 CONFIG_FILE="${REPO_SYNC_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/repo-sync/config.json}"
@@ -61,31 +68,28 @@ discover_repos() {
     done | LC_ALL=C sort
 }
 
-mapfile -t REPOS < <(discover_repos)
+REPOS=()
+while IFS= read -r rel; do REPOS+=("$rel"); done < <(discover_repos)
 [ "${#REPOS[@]}" -gt 0 ] || { printf 'no git repos under %s\n' "$CODE_DIR" >&2; exit 1; }
 
 # config: store the *deselected* repos, so new clones join the sync by default.
-declare -A EXCLUDED=()
+EXCLUDED=()
 if [ -f "$CONFIG_FILE" ]; then
-  while IFS= read -r rel; do [ -n "$rel" ] && EXCLUDED["$rel"]=1; done \
+  while IFS= read -r rel; do [ -n "$rel" ] && EXCLUDED+=("$rel"); done \
     < <(jq -r '.excluded[]? // empty' "$CONFIG_FILE" 2>/dev/null)
 fi
+is_excluded() {
+  local item
+  for item in "${EXCLUDED[@]+${EXCLUDED[@]}}"; do [ "$item" = "$1" ] && return 0; done
+  return 1
+}
 
 # ---------------------------------------------------------------- --configure
 configure() {
   local i p k row typ n=${#REPOS[@]}
   local -a sel=()
-  local -A ridx=() isdir=() beneath=()
-
   for i in "${!REPOS[@]}"; do
-    row="${REPOS[i]}"; ridx["$row"]=$i
-    [ -n "${EXCLUDED[$row]:-}" ] && sel[i]=0 || sel[i]=1
-    p="$row"
-    while [[ "$p" == */* ]]; do p="${p%/*}"; isdir["$p"]=1; beneath["$p"]+="$i "; done
-  done
-  # a repo that is itself a folder counts as a member of its own folder row
-  for row in "${!isdir[@]}"; do
-    [ -n "${ridx[$row]:-}" ] && beneath["$row"]+="${ridx[$row]} "
+    if is_excluded "${REPOS[i]}"; then sel[i]=0; else sel[i]=1; fi
   done
 
   # Tree rows: one row per ancestor folder + one per repo. A repo that is also a
@@ -93,7 +97,7 @@ configure() {
   # Sort on the path with '/' → \001 and a \001 suffix on repo rows, so parents
   # sort before their children and no sibling ("a/b-x") splits a subtree ("a/b/*").
   local -a rows=()
-  mapfile -t rows < <(
+  while IFS= read -r row; do rows+=("$row"); done < <(
     for i in "${!REPOS[@]}"; do
       p="${REPOS[i]}"
       printf '%s\001\tr\t%s\n' "${p//\//$'\001'}" "$p"
@@ -106,12 +110,19 @@ configure() {
   for (( i=0; i<nrows; i++ )); do
     typ="${rows[i]%%$'\t'*}"; p="${rows[i]#*$'\t'}"
     k="${p//[^\/]/}"; rdepth[i]=${#k}
-    if [ "$typ" = d ]; then
-      rlabel[i]="${p##*/}/"; rmem[i]="${beneath[$p]}"
-    else
-      rlabel[i]="${p##*/}"; rmem[i]="${ridx[$p]}"
-      [ -n "${isdir[$p]:-}" ] && rdepth[i]=$(( rdepth[i] + 1 ))  # nested under its own folder row
-    fi
+    rlabel[i]="${p##*/}"
+    rmem[i]=""
+    for k in "${!REPOS[@]}"; do
+      if [ "$typ" = d ]; then
+        [[ ${REPOS[k]} == "$p" || ${REPOS[k]} == "$p/"* ]] && rmem[i]+="$k "
+      elif [ "${REPOS[k]}" = "$p" ]; then
+        rmem[i]="$k"
+      elif [[ ${REPOS[k]} == "$p/"* ]]; then
+        rdepth[i]=$(( ${rdepth[i]} + 1 ))
+        break
+      fi
+    done
+    [ "$typ" = d ] && rlabel[i]+=/
   done
 
   stty -echo -icanon 2>/dev/null
@@ -145,7 +156,7 @@ configure() {
 
     IFS= read -rsn1 key || break
     if [ "$key" = $'\e' ]; then
-      IFS= read -rsn2 -t 0.01 rest || rest=""
+      IFS= read -rsn2 -t 1 rest || rest=""
       case "$rest" in '[A') key=k ;; '[B') key=j ;; *) key="" ;; esac
     fi
     case "$key" in
@@ -207,7 +218,7 @@ for rel in "${REPOS[@]}"; do
 
   # pull decision
   included=true
-  if [ -n "${EXCLUDED[$rel]:-}" ]; then
+  if is_excluded "$rel"; then
     included=false
     action="${C_DIM}skip: deselected${C_RST}"; action_p="skip: deselected"; n_excluded=$((n_excluded+1))
   elif [ "$DRY_RUN" -eq 1 ]; then

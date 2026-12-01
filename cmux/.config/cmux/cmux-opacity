@@ -9,9 +9,13 @@ set -euo pipefail
 
 BATCH=0.5
 arg="${1:?usage: cmux-opacity +0.05|-0.05|<value>}"
-cfg="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config"
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/local.conf"
 state="${TMPDIR:-/tmp}/cmux-opacity"
-mkdir -p "$state"
+mkdir -p "$state" "$(dirname "$cfg")"
+loader="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+# shellcheck source=/dev/null
+[[ ! -r $loader ]] || DOTFILES_KEEP_ENV=1 . "$loader"
+[[ -f "$cfg" ]] || printf 'background-opacity = %s\n' "${GHOSTTY_TERM_OPACITY:-${TERM_OPACITY:-0.95}}" > "$cfg"
 
 apply() {  # $1 = +delta | -delta | absolute
   local cur new tmp
@@ -23,19 +27,23 @@ apply() {  # $1 = +delta | -delta | absolute
   new=$(awk -v n="$new" 'BEGIN { if (n < 0.1) n = 0.1; if (n > 1) n = 1; printf "%.2f", n }')
   [[ "$new" == "$(awk -v c="$cur" 'BEGIN { printf "%.2f", c }')" ]] && return 0
 
-  tmp=$(mktemp)
-  if grep -qE '^[[:space:]]*background-opacity[[:space:]]*=' "$cfg"; then
-    awk -v n="$new" '/^[[:space:]]*background-opacity[[:space:]]*=/ { print "background-opacity = " n; next } { print }' "$cfg" > "$tmp"
+  if command -v dotfiles >/dev/null 2>&1; then
+    if [[ -n ${GHOSTTY_TERM_OPACITY:-} ]]; then key=GHOSTTY_TERM_OPACITY; else key=TERM_OPACITY; fi
+    dotfiles set "$key" "$new" --no-apply
+    dotfiles apply ghostty
   else
-    { cat "$cfg"; echo "background-opacity = $new"; } > "$tmp"
+    tmp=$(mktemp)
+    if grep -qE '^[[:space:]]*background-opacity[[:space:]]*=' "$cfg"; then
+      awk -v n="$new" '/^[[:space:]]*background-opacity[[:space:]]*=/ { print "background-opacity = " n; next } { print }' "$cfg" > "$tmp"
+    else
+      { cat "$cfg"; echo "background-opacity = $new"; } > "$tmp"
+    fi
+    mv "$tmp" "$cfg"
   fi
-  # cat > instead of mv: the config is a stow symlink, keep it one.
-  cat "$tmp" > "$cfg"
-  rm -f "$tmp"
 
   # Inside cmux the socket works; from skhd it's refused, so press cmux's
   # reloadConfiguration shortcut (cmd+shift+comma) instead.
-  cmux reload-config >/dev/null 2>&1 || skhd -k "cmd + shift - 0x2B"
+  cmux reload-config >/dev/null 2>&1 || skhd -k "cmd + shift - 0x2B" 2>/dev/null || :
 }
 
 case "$arg" in

@@ -6,6 +6,8 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 # C-x C-e: open current command line in $EDITOR (bash-equivalent)
-autoload -Uz edit-command-line
-zle -N edit-command-line
-bindkey '^X^E' edit-command-line
+if [[ -o interactive ]]; then
+    autoload -Uz edit-command-line
+    zle -N edit-command-line
+    bindkey '^X^E' edit-command-line
+fi

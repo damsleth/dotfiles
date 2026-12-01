@@ -49,12 +49,12 @@ for _fzf_dir in \
     [[ -r "$_fzf_dir/completion.zsh"  ]] && _fzf_completion="$_fzf_dir/completion.zsh"
     [[ -n "$_fzf_keybindings" && -n "$_fzf_completion" ]] && break
 done
-[[ -n "$_fzf_keybindings" ]] && source "$_fzf_keybindings"
-[[ -n "$_fzf_completion"  ]] && source "$_fzf_completion"
+[[ -o interactive && -n "$_fzf_keybindings" ]] && source "$_fzf_keybindings"
+[[ -o interactive && -n "$_fzf_completion" ]] && source "$_fzf_completion"
 unset _fzf_dir _fzf_keybindings _fzf_completion
 
 # zsh-autosuggestions plugin
-if [[ -r "$ZSH_CONFIG_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+if [[ -o interactive && -r "$ZSH_CONFIG_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
     source "$ZSH_CONFIG_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
 fi
 
@@ -66,7 +66,7 @@ if (( $+commands[fnm] )); then
 fi
 
 # Starship prompt (skip silently if not installed)
-if (( $+commands[starship] )); then
+if [[ -o interactive ]] && (( $+commands[starship] )); then
     export STARSHIP_CONFIG="$ZSH_CONFIG_DIR/starship.toml"
     eval "$(starship init zsh)"
 fi

@@ -20,7 +20,13 @@ done
 # Match the PATH a fresh zsh would build, plus eval fnm so its Node/npm shim
 # is reachable when this script runs from a bash subshell that hasn't sourced
 # ~/.zshrc (e.g. during first-boot bootstrap).
-export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/.npm-packages/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+brew_prefix="${HOMEBREW_PREFIX:-$(brew --prefix 2>/dev/null || :)}"
+if [[ -z "$brew_prefix" ]]; then
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
+fi
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/.npm-packages/bin${brew_prefix:+:$brew_prefix/bin:$brew_prefix/sbin}:/usr/local/bin:$PATH"
 if [[ $DRY_RUN -eq 0 ]] && command -v fnm >/dev/null 2>&1; then
     eval "$(fnm env --shell bash)" 2>/dev/null || true
 fi

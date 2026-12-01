@@ -8,9 +8,15 @@
 # Skips: non-git dirs, repos with a dirty worktree, detached HEAD, or no upstream.
 
 set -uo pipefail
+if [ -z "${CODE_DIR:-}" ] || [ -z "${BRAIN_DIR:-}" ]; then
+  _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+  if [ -r "$_l" ]; then
+    # shellcheck source=../dotconf/.config/dotfiles/load.sh
+    DOTFILES_KEEP_ENV=1 . "$_l"
+  fi
+fi
 
 CODE_DIR="${CODE_DIR:-$HOME/code}"
-EXTRA_REPOS="${EXTRA_REPOS:-$HOME/brain/ledger}"
 JOBS=6
 
 while getopts ":j:h" opt; do
@@ -81,8 +87,14 @@ export C_BOLD C_DIM C_RED C_GRN C_YEL C_BLU C_RST
 printf "%spull-all%s  %s(code=%s, jobs=%s)%s\n" \
   "$C_BOLD" "$C_RST" "$C_DIM" "$CODE_DIR" "$JOBS" "$C_RST"
 
-mapfile -t repos < <(find "$CODE_DIR" -mindepth 1 -maxdepth 1 -type d -not -name '.*' | sort)
-for r in $EXTRA_REPOS; do [ -d "$r" ] && repos+=("$r"); done
+repos=()
+while IFS= read -r r; do repos+=("$r"); done < <(find "$CODE_DIR" -mindepth 1 -maxdepth 1 -type d -not -name '.*' | sort)
+if [ -n "${EXTRA_REPOS:-}" ]; then
+  for r in $EXTRA_REPOS; do [ -d "$r" ] && repos+=("$r"); done
+elif [ -d "${BRAIN_DIR:-$HOME/brain}/ledger" ]; then
+  repos+=("${BRAIN_DIR:-$HOME/brain}/ledger")
+fi
+[ -n "${repos[0]+x}" ] || exit 0
 
 if command -v xargs >/dev/null 2>&1 && [ "$JOBS" -gt 1 ]; then
   printf '%s\n' "${repos[@]}" | xargs -I{} -P "$JOBS" bash -c 'pull_one "$@"' _ {}

@@ -19,12 +19,19 @@
 #   - secrets-restore.sh assumes the 1Password CLI (`op`) is present + signed in.
 
 set -euo pipefail
+if [ -z "${CODE_DIR:-}" ]; then
+    _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+    if [ -r "$_l" ]; then
+        # shellcheck source=../dotconf/.config/dotfiles/load.sh
+        DOTFILES_KEEP_ENV=1 . "$_l"
+    fi
+fi
 
 # HTTPS so a brand-new box with no SSH key yet can clone (the private repo will
 # prompt for a GitHub PAT / use the gh credential helper). clone-repos.sh later
 # pulls the personal repos over SSH once the agent is loaded.
 DOTFILES_REPO="${DOTFILES_REPO:-https://github.com/damsleth/dotfiles.git}"
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/code/dotfiles}"
+DOTFILES_DIR="${DOTFILES_DIR:-${CODE_DIR:-$HOME/code}/dotfiles}"
 DOTFILES_PRIVATE="${DOTFILES_PRIVATE:-$DOTFILES_DIR/private}"
 # Leave empty to skip the hostname step (common on WSL / shared boxes).
 HOSTNAME_DEFAULT="${HOSTNAME_DEFAULT:-}"

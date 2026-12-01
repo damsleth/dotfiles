@@ -11,8 +11,6 @@ keybind = global:alt+space=toggle_visibility
 
 # >>> ghostty-installer:hotkey-transparency (managed: do not edit between markers) >>>
 # Transparency toggle (like iTerm's cmd+u)
-background-opacity = 0.95
-background-blur-radius = 10
 keybind = super+u=toggle_background_opacity
 # <<< ghostty-installer:hotkey-transparency <<<
 
@@ -20,15 +18,6 @@ keybind = super+u=toggle_background_opacity
 keybind = ctrl+super+t=text:cmux themes\x0d
 
 
-# font-family = "0xProto Nerd Font"
-# font-family = "FantasqueSansM Nerd Font"
-# font-family = "ProFont IIx Nerd Font Mono"
-font-family = "Hack Nerd Font Mono"
-# font-family = "DepartureMono Nerd Font"
-# font-family = "CascaydiaCove Nerd Font"
-font-size = 18
-
-theme = light:3024 Day,dark:Adwaita Dark
 # macos-titlebar-style = tabs
 window-padding-y = 10
 window-padding-x = 10
@@ -43,3 +32,4 @@ unfocused-split-opacity = 0.7
 # do these even do anything?
 macos-window-buttons = hidden
 macos-titlebar-style = hidden
+config-file = ?local.conf

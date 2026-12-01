@@ -1,0 +1,7 @@
+#!/bin/sh
+# commit-msg: this repo's core.hooksPath replaces the global hooks dir, so chain
+# to the global hook of the same name (e.g. the agent-trailer stripper).
+g=$(git config --global core.hooksPath 2>/dev/null) || exit 0
+case $g in "~"/*) g="$HOME/${g#"~/"}" ;; esac
+[ -x "$g/commit-msg" ] && exec "$g/commit-msg" "$@"
+exit 0

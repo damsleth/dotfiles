@@ -18,24 +18,14 @@ pwsh() { TERM=xterm-256color command pwsh "$@" }
 # e.g. codex -s read-only --skip-git-repo-check e "hello"
 unalias q 2>/dev/null
 
-# q() {
-#   codex \
-#     --model gpt-5.6-luna \
-#     --config model_reasoning_effort=none \
-#     --config features.hooks=false \
-#     --sandbox read-only \
-#     --ask-for-approval never \
-#     e \
-#     --skip-git-repo-check \
-#     "$*"
-# }
 
 # extremely minimalist q function for fast responses
   q() {
     setopt localoptions pipefail
+    (( $+commands[codex] && $+commands[jq] )) || { echo 'q: codex and jq are required' >&2; return 1; }
 
     command codex \
-      --model gpt-5.6-luna \
+      --model "${MODEL_CODEX:-gpt-5.6-luna}" \
       --config model_reasoning_effort=none \
       --config project_doc_max_bytes=0 \
       --config skills.max_context_tokens=1 \
@@ -60,7 +50,7 @@ unalias q 2>/dev/null
       --ignore-user-config \
       --ignore-rules \
       --skip-git-repo-check \
-      -C /private/tmp \
+      -C "${TMPDIR:-/tmp}" \
       --json \
       "$*" |
       command jq -r '
@@ -112,6 +102,7 @@ pruneLocal() {
 }
 
 mic() {
+    [[ $OSTYPE == darwin* ]] || { echo 'mic: macOS only' >&2; return 1; }
     if [[ ! $@ ]]; then
         if [[ $(osascript -e "input volume of (get volume settings)") -gt 0 ]]; then
             echo "mic off"
@@ -161,27 +152,27 @@ countdown() {
 
 serve(){
     hostname="${1:=$(whoami)}"
-    port="${2:=8081}"
+    port="${2:=${SERVE_PORT:-8081}}"
     (trap 'kill 0' SIGINT; hs -p $port -s & lt -p $port -s $hostname -l "127.0.0.1" -o --print-requests)
 }
 
 serve-node(){
     hostname="${1:=$(whoami)}"
-    port="${2:=8081}"
+    port="${2:=${SERVE_PORT:-8081}}"
     (trap 'kill 0' SIGINT; node -p ${2} -s & lt -p ${2} -s ${1} -l "127.0.0.1" -o --print-requests)
 }
 
 serve-npm(){
     echo "this command runs 'npm start' and localtunnel with the specified hostname (default '$(whoami)')"
-    echo "make sure your npm start script runs node on 8082"
+    echo "make sure your npm start script runs node on ${SERVE_NPM_PORT:-8082}"
     hostname="${1:=$(whoami)}"
-    (trap 'kill 0' SIGINT; npm start & lt -p 8082 -s ${1} -l "127.0.0.1" -o --print-requests)
+    (trap 'kill 0' SIGINT; npm start & lt -p "${SERVE_NPM_PORT:-8082}" -s ${1} -l "127.0.0.1" -o --print-requests)
 }
 
 pipe(){
     stuff="${1:=./index.html}"
     hostname="${2:=$(whoami)}"
-    port="${3:=8000}"
+    port="${3:=${PIPE_PORT:-8000}}"
     (trap 'kill 0' SIGINT; ncat -lkp ${3} 127.0.0.1 --sh-exec "printf 'HTTP/1.1 200\n\n<h1>';cat ${1}" & lt -p ${3} -s ${2} -l "127.0.0.1" -o)
 }
 
@@ -195,6 +186,7 @@ kp(){
 }
 
 sms(){
+    [[ $OSTYPE == darwin* ]] || { echo 'sms: macOS only' >&2; return 1; }
     recipient="${1}"
     message="${2}"
 cat<<EOF | osascript - "${recipient}" "${message}"
@@ -227,6 +219,7 @@ otp() {
 }
 
 watt() {
+    [[ $OSTYPE == darwin* ]] || { echo 'watt: macOS only' >&2; return 1; }
     info=$(ioreg -w 0 -f -r -c AppleSmartBattery)
     voltage=$(echo $info | grep '"Voltage" = ' | grep -oE '[0-9]+')
     amp=$(echo $info | grep '"Amperage" = ' | grep -oE '[0-9]+')
@@ -280,13 +273,15 @@ randfile() {
 
 # wallpaper function that accepts color names or file paths
 wallpaper(){
+[[ $OSTYPE == darwin* ]] || { echo 'wallpaper: macOS only' >&2; return 1; }
 # show help if -h or --help is passed
 if [[ "$1" == "-h" || "$1" == "--help" ]]; then
   echo "wallpaper function that accepts color names or file paths"
   return 0
 fi
 # normalize input to lowercase for matching
-input="$1"
+input="${1:-$(if (( $+commands[appearance] )); then appearance; else echo light; fi)}"
+case "$input" in dark) input="${WALLPAPER_DARK:-Black}" ;; light) input="${WALLPAPER_LIGHT:-Aerial 4}" ;; esac
 input_lc=$(printf '%s' "$input" | tr '[:upper:]' '[:lower:]')
 colors="black|cyan|silver|teal|stone|plum|ocher|gold|electric blue"
 
@@ -356,6 +351,7 @@ PY
 }
 
 edgeProfiles(){
+  [[ -r "$HOME/Library/Application Support/Microsoft Edge/Local State" ]] || { echo 'edgeProfiles: Edge profile data not found' >&2; return 1; }
   jq -r '.profile.info_cache | to_entries[] |
     "\(.key)\t\(.value.user_name // "-")\t\(.value.name // "-")"' \
     "$HOME/Library/Application Support/Microsoft Edge/Local State"
@@ -380,25 +376,35 @@ if tty -s;
 fi;
 }
 
-# print light or dark for the terminal's background colour, asked via OSC 11
-# (kitty, Ghostty, iTerm2, tmux answer). Prints nothing if there's no reply.
-# This is the window's own theme, which can differ from the macOS appearance.
+# Resolve appearance before starting lf; its previewer cannot query the terminal.
 term_bg () {
+    case ${APPEARANCE:-auto} in
+        dark|light) print -r -- "$APPEARANCE"; return ;;
+    esac
     local r ch
     local -a c
-    [[ -t 0 ]] || return
-    printf '\e]11;?\a' > /dev/tty
-    # One char at a time: read -t only times the first char, and some
-    # terminals end the reply with ESC \ rather than BEL.
-    while read -rs -k1 -t 0.2 ch < /dev/tty; do
-        [[ $ch == $'\a' || $ch == '\' ]] && break
-        r+=$ch
-    done
-    # reply: ESC ]11;rgb:RRRR/GGGG/BBBB (2 or 4 hex digits); top byte of each
-    c=(${(s:/:)${r#*rgb:}})
-    (( ${#c} == 3 )) || return
-    local -i R=16#${c[1][1,2]} G=16#${c[2][1,2]} B=16#${c[3][1,2]}
-    (( 299*R + 587*G + 114*B > 127500 )) && print light || print dark
+    if [[ -t 0 ]]; then
+        printf '\e]11;?\a' > /dev/tty
+        while read -rs -k1 -t 0.2 ch < /dev/tty; do
+            [[ $ch == $'\a' || $ch == '\' ]] && break
+            r+=$ch
+        done
+        if [[ $r == *rgb:* ]]; then
+            c=(${(s:/:)${r#*rgb:}})
+            if (( ${#c} == 3 )) && [[ $c[1] == [[:xdigit:]][[:xdigit:]](|[[:xdigit:]][[:xdigit:]]) && $c[2] == [[:xdigit:]][[:xdigit:]](|[[:xdigit:]][[:xdigit:]]) && $c[3] == [[:xdigit:]][[:xdigit:]](|[[:xdigit:]][[:xdigit:]]) ]]; then
+                local -i R=16#${c[1][1,2]} G=16#${c[2][1,2]} B=16#${c[3][1,2]}
+                (( 299*R + 587*G + 114*B > 127500 )) && print light || print dark
+                return
+            fi
+        fi
+    fi
+    if (( $+commands[appearance] )); then
+        appearance
+    elif [[ $OSTYPE == darwin* ]] && [[ $(defaults read -g AppleInterfaceStyle 2>/dev/null) == Dark ]]; then
+        print dark
+    else
+        print light
+    fi
 }
 
 # change directory to the last directory visited in lf. Has to be a shell

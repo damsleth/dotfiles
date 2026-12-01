@@ -24,22 +24,29 @@ map zh :set hidden!; on-cd
 set previewer ~/.config/lf/preview
 set cleaner ~/.config/lf/clean
 
-# l / <enter> on a file: text (markdown included) opens in full-screen vim,
-# everything else via the macOS default app. Directories still enter
-# normally since lf's open builtin handles those itself.
+# Text opens in the editor; other files use the platform's default application.
 cmd open ${{
     case "$(file -Lb --mime-type -- "$f")" in
         text/* | application/json | application/javascript | application/xml | application/x-shellscript | inode/x-empty)
             "${EDITOR:-nvim}" "$f" ;;
         *)
-            open "$f" ;;
+            if [ "$(uname -s)" = Darwin ]; then open "$f"
+            elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$f"
+            else echo 'open: xdg-open not installed' >&2; exit 1; fi ;;
     esac
 }}
 
-# Move the current selection (or marked files) to the macOS Trash.
+# Move the current selection (or marked files) to the Trash.
 cmd trash ${{
+    IFS='
+'
+    set -f
+    # shellcheck disable=SC2086,SC2154 # Split lf's newline-separated selection only.
     set -- $fx
-    /usr/bin/trash "$@"
+    if [ "$(uname -s)" = Darwin ] && [ -x /usr/bin/trash ]; then /usr/bin/trash "$@"
+    elif command -v gio >/dev/null 2>&1; then gio trash "$@"
+    elif command -v trash-put >/dev/null 2>&1; then trash-put "$@"
+    else echo 'trash: install gio or trash-put' >&2; exit 1; fi
 }}
 
 # Backspace (keycode 127 / 0x7f) -> trash. <backspace2> is the DEL-style

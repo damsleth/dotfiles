@@ -1,7 +1,9 @@
 -- Neovim >=0.10 queries the terminal's background colour (OSC 11) at startup and
 -- sets 'background' from it, so kitty's current theme decides light vs dark.
+local ok, themes = pcall(require, "dotfiles-theme")
+if not ok then themes = {} end
 local function apply()
-  vim.cmd.colorscheme(vim.o.background == "dark" and "vim" or "morning")
+  vim.cmd.colorscheme(vim.o.background == "dark" and (themes.dark or vim.env.THEME_DARK_NVIM or "vim") or (themes.light or vim.env.THEME_LIGHT_NVIM or "morning"))
   -- ponytail: let kitty's background (and blur) show through.
   for _, g in ipairs({ "Normal", "NormalNC", "NormalFloat", "SignColumn", "LineNr", "EndOfBuffer" }) do
     vim.api.nvim_set_hl(0, g, { bg = "none" })

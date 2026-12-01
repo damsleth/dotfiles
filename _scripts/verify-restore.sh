@@ -3,12 +3,26 @@
 # Exits non-zero if any check fails. Safe to re-run.
 
 set -uo pipefail
+if [ -z "${CODE_DIR:-}" ] || [ -z "${OP_AGENT_SOCK:-}" ]; then
+    _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+    if [ -r "$_l" ]; then
+        # shellcheck source=../dotconf/.config/dotfiles/load.sh
+        DOTFILES_KEEP_ENV=1 . "$_l"
+    fi
+fi
+CODE_DIR="${CODE_DIR:-$HOME/code}"
 
 # Match the PATH a fresh zsh would build, so we can test that tools are reachable
 # even when this script is invoked from non-login contexts (eg. bootstrap-fresh.sh).
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+brew_prefix="${HOMEBREW_PREFIX:-$(brew --prefix 2>/dev/null || :)}"
+if [[ -z "$brew_prefix" ]]; then
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
+fi
+export PATH="$HOME/.local/bin${brew_prefix:+:$brew_prefix/bin:$brew_prefix/sbin}:/usr/local/bin:$PATH"
 
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/code/dotfiles}"
+DOTFILES_DIR="${DOTFILES_DIR:-$CODE_DIR/dotfiles}"
 DOTFILES_PRIVATE="${DOTFILES_PRIVATE:-$DOTFILES_DIR/private}"
 FAIL=0
 
@@ -72,7 +86,7 @@ if [[ $IS_MACOS -eq 1 ]]; then
     else
         fail "mas is not signed in - App Store apps may be missing"
     fi
-    if [[ -S "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]]; then
+    if [[ -S "${OP_AGENT_SOCK:-$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock}" ]]; then
         pass "1Password SSH agent socket present"
     else
         fail "1Password SSH agent socket missing"
@@ -145,7 +159,7 @@ if [[ -n "$repos_file" ]]; then
         spec="$(echo "$line" | awk '{print $1}')"
         override="$(echo "$line" | awk '{print $2}')"
         repo_name="${spec##*/}"
-        target="$HOME/code/${override:-$repo_name}"
+        target="$CODE_DIR/${override:-$repo_name}"
         if [[ -d "$target/.git" ]]; then pass "$target"
         else fail "$target missing (run: _scripts/clone-repos.sh)"
         fi

@@ -90,6 +90,7 @@ STOW_FLAGS=(
     "--verbose"
     "--no-folding"
     "--ignore=\\.DS_Store$"
+    "--ignore=\\.lock$"
     "--ignore=^plugins$"
 )
 # Only for the PUBLIC zsh package: a gitignored local.zsh/secrets.zsh may sit in
@@ -98,6 +99,7 @@ STOW_FLAGS=(
 PUBLIC_ONLY_IGNORES=(
     "--ignore=^\\.config/zsh/local\\.zsh$"
     "--ignore=^\\.config/zsh/secrets\\.zsh$"
+    "--ignore=^\\.config/zsh/\\.env$"  # machine-local secrets: a real file in ~, never linked
 )
 # The private overlay's SSH package may coexist with local SSH state in the
 # checkout (for example after an older manual setup). These files are per-host
@@ -117,7 +119,7 @@ PRIVATE_SSH_IGNORES=(
 # System packages to apt-install on Debian/Ubuntu/WSL. Homebrew covers these
 # on macOS via the Brewfile, so this runs on Linux only. golang-go provides the
 # `go` binary that toolchains-restore.sh expects (it only sets up GOPATH).
-APT_PACKAGES=(bat golang-go snapd yt-dlp)
+APT_PACKAGES=(bat golang-go jq snapd yt-dlp)  # jq: `dotfiles apply` JSON merges
 
 # Snap packages once snapd is in place (Debian/Ubuntu only). `core` is the base
 # snap most others depend on; install it first. whisper-cpp has no official
@@ -128,7 +130,7 @@ SNAP_PACKAGES=(core msedit whisper-cpp)
 
 # Alpine equivalents of APT_PACKAGES (no snap on Alpine). Alpine names the
 # binary `bat` directly, so no batcat link is needed.
-APK_PACKAGES=(bat go yt-dlp)
+APK_PACKAGES=(bat go jq yt-dlp)
 
 # Run as root directly when we already are (Alpine is often root-only, no sudo).
 as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
@@ -144,7 +146,7 @@ select_packages() {
     fi
     if [[ ! -x "$WIZARD" ]]; then
         warn "dotfiles-wizard.sh not found/executable — falling back to a built-in recommended set"
-        SELECTED=(zsh vim nvim trippy glow lf hushlogin)
+        SELECTED=(dotconf zsh vim nvim trippy glow lf hushlogin)
         [[ "$PLATFORM" == "macos" ]] && SELECTED+=(ghostty kitty btop-macos) || SELECTED+=(btop-linux)
         return
     fi
@@ -259,7 +261,7 @@ if [[ -d "$DOTFILES_PRIVATE" ]]; then
     info "Private overlay found at $DOTFILES_PRIVATE — stowing its packages..."
     for d in "$DOTFILES_PRIVATE"/*/; do
         pkg="$(basename "$d")"
-        [[ "$pkg" == "_scripts" ]] && continue
+        [[ "$pkg" == _* ]] && continue  # _scripts, _base: never stowed
         stow_one "$DOTFILES_PRIVATE" "$pkg"
     done
 fi
@@ -274,6 +276,17 @@ fi
 echo
 info "Linking whisper-cpp command..."
 link_whisper_cpp
+
+# Settings: `dotfiles apply` links the CLIs and private post-merge hook, stows
+# dotconf, and renders every app's overlay (after package installs: needs jq).
+echo
+info "Rendering settings (dotfiles apply)..."
+if [[ $DRY_RUN -eq 1 ]]; then
+    skip "would run: dotfiles apply"
+else
+    DOTFILES_PRIVATE="$DOTFILES_PRIVATE" "$DOTFILES_DIR/_scripts/dotfiles.sh" apply \
+        || { warn "dotfiles apply reported an issue (run: dotfiles apply)"; ((FAILURES+=1)); }
+fi
 
 echo
 if [[ $STRICT -eq 1 && $FAILURES -ne 0 ]]; then

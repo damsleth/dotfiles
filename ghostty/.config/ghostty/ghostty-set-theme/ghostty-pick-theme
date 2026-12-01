@@ -5,8 +5,14 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-themes_user="$HOME/.config/ghostty/themes"
-themes_app="/Applications/Ghostty.app/Contents/Resources/ghostty/themes"
+themes_user="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/themes"
+ghostty_bin=$(command -v ghostty || :)
+if [[ -n $ghostty_bin ]]; then ghostty_bin=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$ghostty_bin"); fi
+ghostty_dir=$(dirname "${ghostty_bin:-/nonexistent}")
+themes_app="${GHOSTTY_RESOURCES_DIR:-$ghostty_dir/../share/ghostty}/themes"
+if [[ -z ${GHOSTTY_RESOURCES_DIR:-} && -d $ghostty_dir/../Resources/ghostty/themes ]]; then
+  themes_app="$ghostty_dir/../Resources/ghostty/themes"
+fi
 
 # Renders a preview pane for a single theme: bg/fg + 16-color palette swatches.
 preview() {

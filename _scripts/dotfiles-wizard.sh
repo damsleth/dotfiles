@@ -34,6 +34,7 @@ PIPX_MANIFEST="$SCRIPT_DIR/pipx-packages.txt"
 # ── dotfiles package catalog ──────────────────────────────────────────────────
 # key | category | platform(all|macos|linux) | presets(csv of min,rec,all) | description
 PACKAGES=(
+  "dotconf|Shell|all|min,rec,all|Layered settings (~/.config/dotfiles) behind \`dotfiles set\`: theme, fonts, editor, models, paths"
   "zsh|Shell|all|min,rec,all|Zsh config — starship prompt, aliases, functions, completions"
   "vim|Editors|all|min,rec,all|Vim config (~/.vimrc)"
   "nvim|Editors|all|rec,all|Neovim, LazyVim-based (~/.config/nvim)"

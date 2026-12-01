@@ -3,6 +3,13 @@
 # cannot be fully granted from a shell script.
 
 set -euo pipefail
+if [ -z "${OP_AGENT_SOCK:-}" ]; then
+    _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+    if [ -r "$_l" ]; then
+        # shellcheck source=../dotconf/.config/dotfiles/load.sh
+        DOTFILES_KEEP_ENV=1 . "$_l"
+    fi
+fi
 
 info() { printf '\033[1;34m[perm]\033[0m %s\n' "$*"; }
 pass() { printf '\033[1;32m[ok]\033[0m   %s\n' "$*"; }
@@ -43,7 +50,7 @@ fi
 
 info "App permission grants"
 if app_present "1Password"; then
-    if [[ -S "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]]; then
+    if [[ -S "${OP_AGENT_SOCK:-$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock}" ]]; then
         pass "1Password SSH agent socket exists"
     else
         warn "Open 1Password -> Settings -> Developer -> enable SSH Agent"

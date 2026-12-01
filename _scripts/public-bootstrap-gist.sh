@@ -9,9 +9,16 @@
 # public; GitHub auth is still set up so your private overlay can be cloned too.
 
 set -euo pipefail
+if [ -z "${CODE_DIR:-}" ]; then
+    _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+    if [ -r "$_l" ]; then
+        # shellcheck source=../dotconf/.config/dotfiles/load.sh
+        DOTFILES_KEEP_ENV=1 . "$_l"
+    fi
+fi
 
 DOTFILES_REPO="${DOTFILES_REPO:-damsleth/dotfiles}"
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/code/dotfiles}"
+DOTFILES_DIR="${DOTFILES_DIR:-${CODE_DIR:-$HOME/code}/dotfiles}"
 
 info() { printf '\033[1;34m[gist]\033[0m %s\n' "$*"; }
 pass() { printf '\033[1;32m[ok]\033[0m    %s\n' "$*"; }
@@ -32,16 +39,20 @@ if ! xcode-select -p >/dev/null 2>&1; then
     until xcode-select -p >/dev/null 2>&1; do sleep 5; done
 fi
 
-if ! command -v brew >/dev/null 2>&1; then
+brew_prefix="${HOMEBREW_PREFIX:-$(brew --prefix 2>/dev/null || :)}"
+if [[ -z "$brew_prefix" ]]; then
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
+fi
+if [[ -z "$brew_prefix" ]]; then
     info "Installing Homebrew"
     NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
 fi
-
-if [[ -x /opt/homebrew/bin/brew ]]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-elif [[ -x /usr/local/bin/brew ]]; then
-    eval "$(/usr/local/bin/brew shellenv)"
-fi
+[[ -n "$brew_prefix" ]] && eval "$("$brew_prefix/bin/brew" shellenv)"
 
 info "Installing GitHub/bootstrap prerequisites"
 brew install git gh stow 1password-cli

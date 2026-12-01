@@ -5,6 +5,13 @@
 #   whyslow -n       print the snapshot only, no model call
 #   WHYSLOW_MODEL=sonnet whyslow   use another model
 set -u  # no pipefail: ps | head SIGPIPEs by design
+if [ -z "${MODEL_FAST:-}" ]; then
+  _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+  if [ -r "$_l" ]; then
+    # shellcheck source=../dotconf/.config/dotfiles/load.sh
+    DOTFILES_KEEP_ENV=1 . "$_l"
+  fi
+fi
 
 snapshot() {
   echo "== machine"
@@ -46,6 +53,6 @@ if [[ "${1:-}" == "-n" ]]; then snapshot; exit; fi
 for c in claude jq; do command -v $c >/dev/null || { echo "whyslow: $c not on PATH; try whyslow -n" >&2; exit 1; }; done
 # --safe-mode: no hooks, plugins, skills, MCP or CLAUDE.md; --tools "": it only reads text
 # json output carries usage; costUSD is list price, not what a subscription bills
-snapshot | claude -p --model "${WHYSLOW_MODEL:-haiku}" --safe-mode --tools "" --no-session-persistence \
+snapshot | claude -p --model "${WHYSLOW_MODEL:-${MODEL_FAST:-haiku}}" --safe-mode --tools "" --no-session-persistence \
     --output-format json --system-prompt "$PROMPT" |
   jq -r '.result, "", (.usage | "-- tokens: \(.input_tokens + .cache_read_input_tokens + .cache_creation_input_tokens) in (\(.cache_read_input_tokens) cache read, \(.cache_creation_input_tokens) cache write), \(.output_tokens) out"), "-- cost: $\(.total_cost_usd * 10000 | round / 10000) (list price)"'

@@ -26,6 +26,7 @@ import os
 import re
 import select
 import shutil
+import subprocess
 import stat
 import sys
 import termios
@@ -40,7 +41,16 @@ except ImportError:   # python < 3.11: venvs list all of bin/
 
 HOME        = Path.home()
 BIN_DIR     = Path(os.environ.get("BIN_DIR") or HOME / ".local/bin").expanduser()
-CODE_DIR    = Path(os.environ.get("CODE_DIR") or HOME / "code").expanduser()
+def _code_dir() -> str:
+    if os.environ.get("CODE_DIR"):
+        return os.environ["CODE_DIR"]
+    loader = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "dotfiles/load.sh"
+    if loader.is_file():
+        return subprocess.check_output(["sh", "-c", '. "$1"; printf "%s" "${CODE_DIR:-$HOME/code}"', "sh", str(loader)], text=True)
+    return str(HOME / "code")
+
+
+CODE_DIR    = Path(_code_dir()).expanduser()
 CONFIG_PATH = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "binlink" / "config.json"
 
 BOLD   = "\033[1m"
@@ -142,15 +152,23 @@ def broken_links(folders: list[str]) -> list[tuple[str, str]]:
 
 
 def load_config() -> dict:
+    global _config_corrupt
     try:
         return json.loads(CONFIG_PATH.read_text())
+    except json.JSONDecodeError as e:
+        print(f"binlink: {CONFIG_PATH}: {e}; using defaults without overwriting it", file=sys.stderr)
+        _config_corrupt = True
     except FileNotFoundError:
-        # first run: start from the folders the existing links already point into
-        code = os.path.realpath(CODE_DIR) + os.sep
-        return {"folders": sorted({_short(os.path.dirname(t)) for t in current_links() if t.startswith(code)})}
+        pass
+    code = os.path.realpath(CODE_DIR) + os.sep
+    return {"folders": sorted({_short(os.path.dirname(t)) for t in current_links() if t.startswith(code)})}
 
+_config_corrupt = False
 
 def save_config(cfg: dict) -> None:
+    if _config_corrupt:
+        print(f"binlink: not saving over corrupt {CONFIG_PATH}", file=sys.stderr)
+        return
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = CONFIG_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(cfg, indent=2) + "\n")

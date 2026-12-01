@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# post-merge: after a pull, re-render settings overlays and materialize files
+# this repo stopped tracking (their stow links would otherwise dangle).
+# Never fails the merge.
+dotfiles=$(command -v dotfiles 2>/dev/null || echo "$(git rev-parse --show-toplevel)/_scripts/dotfiles.sh")
+[[ -x $dotfiles ]] && "$dotfiles" apply >/dev/null 2>&1 || echo "post-merge: \`dotfiles apply\` reported a problem; run it to see" >&2
+exit 0

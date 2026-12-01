@@ -9,7 +9,13 @@ alias ...="cd ../.."
 alias ..="cd .."
 alias a="arch -arm64" # run command under ARM64 architecture
 alias app="open -a" # open application by name
-alias bandwidth="sudo bandwhich -i en0" # monitor bandwidth on en0
+net_iface() {
+  if [[ -n ${NET_IFACE:-} ]]; then print -r -- "$NET_IFACE"
+  elif [[ $OSTYPE == darwin* ]]; then route -n get default 2>/dev/null | awk '/interface:/{print $2; exit}'
+  else ip route show default 2>/dev/null | awk '/default/{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}'
+  fi
+}
+bandwidth() { sudo bandwhich -i "$(net_iface)"; }
 alias bw="bandwidth" # alias for bandwidth
 alias brewlist='brew desc $(brew list --installed-on-request) | fzf -e -i' # list installed Homebrew packages with descriptions
 alias cal="ncal -w3" # calendar with week numbers
@@ -17,11 +23,11 @@ alias cat0="/bin/cat $*" # use system cat with all args
 alias ch="code ." # open current dir in VS Code Insiders
 alias cleanupds="find . -type f -name '*.DS_Store' -ls -delete" # remove .DS_Store files recursively
 alias cloc="cloc --exclude-dir=node_modules,dist,build,coverage,lib,bin,docs ./" # count lines of code from ./ and down, exclude common dirs
-alias cloneweek="thab ~/code/CLI/cloneweek/ cloneweek.zsh" # run cloneweek.zsh in cloneweek dir and return
+alias cloneweek='thab "${CODE_DIR:-$HOME/code}/CLI/cloneweek/" cloneweek.zsh'
 
 dark() {
   dark-mode on &&
-  wallpaper 'Black' &&
+  wallpaper "${WALLPAPER_DARK:-Black}" &&
   echo 'dark mode enabled'
 }
 
@@ -44,7 +50,7 @@ gca() {
   git add . && git commit -m "$1"
 }
 
-alias gateway="netstat -nr | grep default | grep en0 | tr -s ' ' | cut -d' ' -f2" # get default gateway for en0
+gateway() { netstat -nr | awk -v iface="$(net_iface)" '$1 == "default" && $NF == iface {print $2; exit}'; }
 alias gco="git checkout" # git checkout
 alias gcob="git checkout -b" # git checkout new branch
 alias gl="git pull --all" # git pull all remotes
@@ -54,7 +60,7 @@ alias globals="npm list -g --depth=0" # list global npm packages
 alias hs="http-server ./" # serve current dir over HTTP
 alias i="arch -x86_64" # run command under x86_64 architecture
 alias ip="dig +short myip.opendns.com @resolver1.opendns.com" # get public IP
-alias ipl="ifconfig en0 | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'" # get local IP for en0
+ipl() { ifconfig "$(net_iface)" | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'; }
 alias karabiner="code ~/.config/karabiner/" # edit Karabiner config
 alias kittyconf="code ~/.config/kitty/kitty.conf" # edit Kitty config
 alias lfconfig="code ~/.config/lf" # edit lf config
@@ -62,13 +68,13 @@ alias li='ipl | rev | cut -d"." -f2- | rev' # get local subnet prefix
 
 light() {
   dark-mode off &&
-  wallpaper 'Aerial 4' &&
+  wallpaper "${WALLPAPER_LIGHT:-Aerial 4}" &&
   echo 'light mode enabled'
 }
 
-alias b="cd ~/brain" # go to brain dir
+alias b='cd "${BRAIN_DIR:-$HOME/brain}"'
 alias ksp="~/Library/Application Support/Steam/steamapps/common/Kerbal Space Program"
-alias notes="cd ~/brain/vault" # go to notes
+alias notes='cd "${BRAIN_DIR:-$HOME/brain}/vault"'
 alias light-mode="dark-mode off" # disable dark mode
 alias lsoft="lsof -nPi tcp" # list open TCP ports
 alias l="eza -la1 --icons --git --group-directories-first" # enhanced ls
@@ -118,7 +124,7 @@ alias fsubnet="subnetf" # alias for subnetf
 alias tb="nc termbin.com 9999" # paste to termbin
 alias thab='(){cd $1 && $2 && cd -;}' # run command in dir and return. - mnemonic: There and Back Again
 alias timing="/usr/bin/time -p zsh -i -c 'exit' 2>&1 | grep '^real' | cut -d' ' -f2" # measure zsh startup time
-alias tmp="cd ~/code/tmp" # go to tmp dir
+alias tmp='cd "${CODE_DIR:-$HOME/code}/tmp"'
 alias today="date '+%Y-%m-%d'" # today's date
 alias traceroute="sudo mtr --report-wide --report-cycles=1" # traceroute with mtr
 alias updatemac='sudo softwareupdate -i -a' # update macOS software
@@ -126,4 +132,4 @@ alias updateall='brew update; brew upgrade; brew cleanup; npm install npm -g; np
 alias vær="curl wttr.in" # weather in Norwegian
 alias week="date +%V" # ISO week number
 alias wttr="curl wttr.in" # weather
-alias zshconfig="code ~/code/dotfiles/zsh/" # edit zsh config
+alias zshconfig='code "${CODE_DIR:-$HOME/code}/dotfiles/zsh/"'

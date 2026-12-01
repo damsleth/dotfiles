@@ -53,14 +53,8 @@ open_pane() { # service
   local p; case "$1" in
     SystemPolicyAllFiles) p=Privacy_AllFiles;; ScreenCapture) p=Privacy_ScreenCapture;;
     ListenEvent) p=Privacy_ListenEvent;; SystemPolicyDeveloperFiles) p=Privacy_DevTools;;
-    *) p="Privacy_$1";;   --stale) picked=$(grouped | while IFS=$'\t' read -r client ctype svcs; do
-             exists "$client" "$ctype" || printf '%s\t%s\t%s\n' "$client" "$ctype" "$svcs"; done)
-           [ -n "$picked" ] || { echo "nothing stale"; exit 0; } ;;
-  *)      picked=$(grouped | grep -i -- "${1:-}" | "${FZF[@]}" --with-nth=1,3) || exit 0 ;;
-esac
-[ -n "${picked:-}" ] || exit 0
-echo "$picked" | cut -f1,3; confirm "app(s)" "$(echo "$picked" | wc -l | tr -d ' ')"
-echo "$picked" | while IFS=$'\t' read -r client _ _; do del_client "$client"; done
+    *) p="Privacy_$1";;
+  esac
   open "x-apple.systempreferences:com.apple.preference.security?$p"
 }
 

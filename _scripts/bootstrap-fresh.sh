@@ -10,9 +10,17 @@
 # Idempotent: every step checks state before acting.
 
 set -euo pipefail
+if [ -z "${CODE_DIR:-}" ]; then
+    _l="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/load.sh"
+    if [ -r "$_l" ]; then
+        # shellcheck source=../dotconf/.config/dotfiles/load.sh
+        DOTFILES_KEEP_ENV=1 . "$_l"
+    fi
+fi
+CODE_DIR="${CODE_DIR:-$HOME/code}"
 
 DOTFILES_REPO="${DOTFILES_REPO:-https://github.com/damsleth/dotfiles.git}"
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/code/dotfiles}"
+DOTFILES_DIR="${DOTFILES_DIR:-$CODE_DIR/dotfiles}"
 DOTFILES_PRIVATE="${DOTFILES_PRIVATE:-$DOTFILES_DIR/private}"
 HOSTNAME_DEFAULT="${HOSTNAME_DEFAULT:-}"
 
@@ -73,17 +81,22 @@ fi
 # ----------------------------------------------------------------------------
 # 3. Homebrew
 # ----------------------------------------------------------------------------
-if ! command -v brew >/dev/null 2>&1; then
+brew_prefix="${HOMEBREW_PREFIX:-$(brew --prefix 2>/dev/null || :)}"
+if [[ -z "$brew_prefix" ]]; then
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
+fi
+if [[ -z "$brew_prefix" ]]; then
     info "Installing Homebrew"
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    if [[ -x /opt/homebrew/bin/brew ]]; then
-        eval "$(/opt/homebrew/bin/brew shellenv)"
-    elif [[ -x /usr/local/bin/brew ]]; then
-        eval "$(/usr/local/bin/brew shellenv)"
-    fi
+    for candidate in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [[ -x "$candidate/bin/brew" ]] && { brew_prefix="$candidate"; break; }
+    done
 else
     success "Homebrew already installed"
 fi
+[[ -n "$brew_prefix" ]] && eval "$("$brew_prefix/bin/brew" shellenv)"
 
 # ----------------------------------------------------------------------------
 # 4. TouchID for sudo
@@ -100,7 +113,7 @@ fi
 # Apple Watch for sudo: pam_tid falls through to the password with the lid
 # closed; pam_watchid is the fallback. Built from source, pinned to a reviewed
 # commit since it sits in the sudo auth path. Rebuild after a major macOS upgrade.
-PAM_WATCHID_DIR="$HOME/code/pam-watchid"
+PAM_WATCHID_DIR="$CODE_DIR/pam-watchid"
 PAM_WATCHID_REF="ce04b062ccb70ac781a68c832f9d84bb42816718"
 if grep -q pam_watchid.so /etc/pam.d/sudo_local && compgen -G '/usr/local/lib/pam/pam_watchid.so*' >/dev/null; then
     success "Apple Watch sudo already configured"
@@ -198,7 +211,7 @@ fi
 # work cleanly, and a fresh zsh login is what normally builds PATH. Replicate
 # the parts later steps need so they don't fail with "npm not on PATH" etc.
 info "Priming PATH and version managers for the remaining steps"
-export PATH="$HOME/bin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.npm-packages/bin:$HOME/go/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:$PATH"
+export PATH="$HOME/bin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.npm-packages/bin:$HOME/go/bin${brew_prefix:+:$brew_prefix/bin:$brew_prefix/sbin}:/usr/local/bin:/usr/local/sbin:$PATH"
 [[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"
 if command -v fnm >/dev/null 2>&1; then
     eval "$(fnm env --shell bash)"

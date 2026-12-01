@@ -7,9 +7,9 @@
 
 set -euo pipefail
 
-# When launched from a kitty keybind (no login shell), homebrew paths may
-# be missing from PATH — fzf and kitten live there.
-command -v fzf >/dev/null 2>&1 || PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if ! command -v fzf >/dev/null 2>&1 && command -v brew >/dev/null 2>&1; then
+  PATH="$(brew --prefix)/bin:$PATH"
+fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 config_dir="${KITTY_CONFIG_DIRECTORY:-$HOME/.config/kitty}"

@@ -19,7 +19,7 @@ else
   fpath+=~/.zfunc
   [[ -n "$DOCKER_CONFIG" ]] && fpath=("$DOCKER_CONFIG/completions" $fpath)
   # argcomplete (previously in .zshenv)
-  fpath=( $HOME/.espressif/python_env/idf5.4_py3.13_env/lib/python3.13/site-packages/argcomplete/bash_completion.d "${fpath[@]}" )
+  fpath=( ${IDF_TOOLS_PATH:-$HOME/.espressif}/python_env/*/lib/python*/site-packages/argcomplete/bash_completion.d(N) "${fpath[@]}" )
   [[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/share/zsh/site-functions" ]] && \
       fpath=( "$HOMEBREW_PREFIX/share/zsh/site-functions" "${fpath[@]}" )
 
