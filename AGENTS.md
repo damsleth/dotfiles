@@ -307,6 +307,11 @@ Helper scripts (executable, not stow packages):
   build artifacts; `-n` dry run, `-c` config TUI (`~/.config/freespace/`).
   Self-check: `_scripts/test-freespace.sh`. Symlinked to `~/.local/bin/freespace`.
 
+- `_scripts/dnsok.sh` - natural-language search in data.norge.no (Felles
+  datakatalog) via its LLM endpoint; prints type, title, publisher, rationale
+  and detail link per hit, `--json` passes the raw `{"hits":[...]}` through.
+  Finds datasets/APIs, does not fetch the data. Symlinked to `~/.local/bin/dnsok`.
+
 - `_scripts/repo-sync.sh` - status report for every git repo under `~/code`,
   `git pull --ff-only` on the clean ones; `-c` picks which repos to sync.
   Config `~/.config/repo-sync/config.json`, state
