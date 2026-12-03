@@ -295,8 +295,9 @@ Helper scripts (executable, not stow packages):
 - `_scripts/binlink.py` - arrow-key TUI (same keys as `freespace -c`) for
   symlinking scripts and binaries from a saved list of source folders into
   `~/.local/bin`: space links/unlinks, `r` renames, `a`/`d` add/remove a
-  folder, `o` overwrites a symlink already holding the name (never a file), enter
-  applies. Broken links into `~/code`/the folders are listed on startup and by `-l`. Recognises +x, `#!` and `.sh` files; scans build
+  folder, `o` overwrites a symlink already holding the name (never a file), `h`/`l`
+  fold/unfold a folder to one `(linked/total)` row (ctrl+h/ctrl+l: every folder), enter applies. A folder with a
+  single command shows as one `name (path)` row. Broken links into `~/code`/the folders are listed on startup and by `-l`. Recognises +x, `#!` and `.sh` files; scans build
   output too (cargo `target/<profile>/` top level, venv `bin/` narrowed to the sibling
   `pyproject.toml` `[project.scripts]`). Folders live
   in `~/.config/binlink/config.json`, seeded on first run from existing links.

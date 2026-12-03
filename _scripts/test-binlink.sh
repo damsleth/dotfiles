@@ -58,9 +58,19 @@ assert os.readlink(H + "/bin/tool") == H + "/src/scripts/tool", log
 assert open(H + "/bin/a").read() == "mine\n"                          # taken name never touched
 assert b.load_config() == {"folders": ["~/src/scripts", "~/src/rs"]}, b.load_config()
 
-# folder toggle links everything under it; d drops the folder but keeps its links
-drive(["j", "j", "j", "j", " ", "\r"])                                 # row 4: ~/src/rs folder
+# ~/src/rs holds one file, so it is one row ("rsbin (path)"); h folds ~/src/scripts so j lands on it
+rows = b.build_rows(b.load_config()); rows[0].collapsed = True
+assert b._view(rows) == [rows[0], rows[5]], b._view(rows)            # rows[4] is the ~/src/rs folder itself
+assert "(2/3)" in b._row_line(rows, rows[0], False, 8), b._row_line(rows, rows[0], False, 8)   # aa + tool linked
+assert "(~/src/rs/target/debug/rsbin)" in b._row_line(rows, rows[5], False, 8)
+drive(["j", "h", "h", "j", " ", "\r"])                                # h on a file folds its folder; h again keeps it folded
 assert os.readlink(H + "/bin/rsbin") == H + "/src/rs/target/debug/rsbin"
+drive(["h", "l", "j", " ", "\r"])                                     # l unfolds: j lands on a.sh again, not rsbin
+assert not os.path.lexists(H + "/bin/aa") and os.path.islink(H + "/bin/rsbin")
+drive(["\x08", "j", " ", "\r"])                                       # ctrl+h folds all: j lands on rsbin
+assert not os.path.lexists(H + "/bin/rsbin")
+drive(["\x08", "\x0c", "j", "j", "j", " ", "j", " ", "\r"])           # ctrl+l unfolds all: j j j is tool, then rsbin
+assert not os.path.lexists(H + "/bin/tool") and os.path.islink(H + "/bin/rsbin")
 drive(["j", "j", "j", "j", "d", "\r"])
 assert b.load_config() == {"folders": ["~/src/scripts"]} and os.path.islink(H + "/bin/rsbin")
 

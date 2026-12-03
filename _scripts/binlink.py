@@ -5,8 +5,9 @@ binlink         interactive picker
 binlink -l      list the links that point into your folders
 binlink -h      this help
 
-  up/down (j/k) move · space link/unlink (on a folder: all of it) · r rename link
+  up/down (j/k) move · space link/unlink (on a folder: all of it) · r rename link · h/l fold/unfold folder (ctrl: all)
   o overwrite a symlink already holding the name · a add folder · d remove folder · enter apply · q quit without changes
+  A folder holding a single command shows as that one row: "name (path/to/file)".
 
 A file counts as a command when it is executable, starts with #!, or ends in .sh/.bash/.zsh.
 Folders are scanned recursively, build output included: in a cargo target/ only the top of each
@@ -179,6 +180,7 @@ def save_config(cfg: dict) -> None:
 class FolderRow:
     path: str            # as stored in the config
     is_new: bool = False
+    collapsed: bool = False
 
 
 @dataclass
@@ -305,6 +307,20 @@ def _kids(rows: list[Row], folder: str) -> list[ToolRow]:
     return [r for r in rows if isinstance(r, ToolRow) and r.folder == folder]
 
 
+def _view(rows: list[Row]) -> list[Row]:
+    """Rows on screen: a folder with one file shows as just that file; a collapsed folder hides its files."""
+    out, shut = [], False
+    for r in rows:
+        if isinstance(r, FolderRow):
+            n = len(_kids(rows, r.path))
+            shut = r.collapsed and n != 1
+            if n != 1:
+                out.append(r)
+        elif not shut:
+            out.append(r)
+    return out
+
+
 def _row_line(rows: list[Row], row: Row, is_cur: bool, width: int) -> str:
     mark = f"{CYAN}{ARROW}{RESET} " if is_cur else "  "
     if isinstance(row, FolderRow):
@@ -313,11 +329,10 @@ def _row_line(rows: list[Row], row: Row, is_cur: bool, width: int) -> str:
                else f"{YELLOW}{HALF}{RESET}" if any(k.want for k in kids) else f"{DIM}{EMPTY}{RESET}")
         tag = f"  {GREEN}← new{RESET}" if row.is_new else ""
         empty = f"  {DIM}(no commands found){RESET}" if not kids else ""
-        return f"{mark}{dot}  {BOLD}{_short(_abs(row.path))}{RESET}{tag}{empty}"
+        count = f"  {DIM}({sum(k.want for k in kids)}/{len(kids)}){RESET}" if row.collapsed and kids else ""
+        return f"{mark}{dot}  {BOLD}{_short(_abs(row.path))}{RESET}{count}{tag}{empty}"
     dot = f"{GREEN}{CHECK}{RESET}" if row.want else f"{DIM}{EMPTY}{RESET}"
     names = ", ".join([row.name] + [n for n in row.linked if n != row.name and row.want])
-    rel = os.path.relpath(row.path, _abs(row.folder))
-    rel = "" if rel == names else rel
     tag = ""
     if row.changed:
         tag = (f"  {RED}← will unlink{RESET}" if not row.want
@@ -327,15 +342,20 @@ def _row_line(rows: list[Row], row: Row, is_cur: bool, width: int) -> str:
             tag += f"  {YELLOW}(overwrites {_short(os.readlink(BIN_DIR / row.name))}){RESET}" \
                 if (BIN_DIR / row.name).is_symlink() else ""
     name = f"{names:<{width}}" if row.want else f"{DIM}{names:<{width}}{RESET}"
+    if len(_kids(rows, row.folder)) == 1:   # lone file stands in for its folder
+        return f"{mark}{dot}  {name}  {DIM}({_short(row.path)}){RESET}{tag}"
+    rel = os.path.relpath(row.path, _abs(row.folder))
+    rel = "" if rel == names else rel
     return f"{mark}     {dot}  {name}  {DIM}{rel}{RESET}{tag}"
 
 
-def _render(rows: list[Row], cursor: int, top: int, message: str | None, folders_changed: bool = False) -> int:
+def _render(rows: list[Row], view: list[Row], cursor: int, top: int, message: str | None,
+            folders_changed: bool = False) -> int:
     """Draw one frame that fits the terminal; returns the scroll offset that keeps the cursor visible."""
     header = [
         f"{BOLD}binlink{RESET}  {DIM}→ {_short(BIN_DIR)}   ({_short(CONFIG_PATH)}){RESET}",
-        f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  r rename  {YELLOW}·{DIM}  o overwrite"
-        f"  {YELLOW}·{DIM}  a add folder  {YELLOW}·{DIM}  d remove folder"
+        f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  h/l fold (ctrl: all)  {YELLOW}·{DIM}  r rename"
+        f"  {YELLOW}·{DIM}  o overwrite  {YELLOW}·{DIM}  a add folder  {YELLOW}·{DIM}  d remove folder"
         f"  {YELLOW}·{DIM}  enter apply  {YELLOW}·{DIM}  q quit{RESET}",
         "",
     ]
@@ -351,7 +371,7 @@ def _render(rows: list[Row], cursor: int, top: int, message: str | None, folders
     footer = ["", "", summary] + (["", f"  {YELLOW}{message}{RESET}"] if message else [])
 
     width = min(max((len(r.name) for r in rows if isinstance(r, ToolRow)), default=0), 28)
-    body = rows or [None]
+    body = view or [None]
     term = shutil.get_terminal_size().lines
     if term - len(header) - len(footer) < 3:
         header, footer = header[:1], footer[:1] + footer[-1:]
@@ -389,18 +409,19 @@ def _interactive(cfg: dict) -> list[str] | None:
     sys.stdout.flush()
     try:
         while True:
-            cursor = min(cursor, max(len(rows) - 1, 0))
-            top = _render(rows, cursor, top, message, _folders(rows) != original)
+            view = _view(rows)
+            cursor = min(cursor, max(len(view) - 1, 0))
+            top = _render(rows, view, cursor, top, message, _folders(rows) != original)
             message = idle
             key = _read_key()
-            row = rows[cursor] if rows else None
+            row = view[cursor] if view else None
 
             if key in ("q", "\x03"):
                 return None
             elif key in ("k", "\x1b[A"):
                 cursor = max(0, cursor - 1)
             elif key in ("j", "\x1b[B"):
-                cursor = min(len(rows) - 1, cursor + 1)
+                cursor = min(len(view) - 1, cursor + 1)
             elif key in ("\r", "\n"):
                 cfg["folders"] = _folders(rows)
                 save_config(cfg)
@@ -424,6 +445,15 @@ def _interactive(cfg: dict) -> list[str] | None:
                             k.want = want
                 if skipped:
                     message = f"Name taken, left alone (o on a row to overwrite, r to rename): {', '.join(skipped)}"
+
+            elif key in ("h", "l", "\x08", "\x0c") and row is not None:   # \x08/\x0c: ctrl+h/ctrl+l, every folder
+                folder = row.path if isinstance(row, FolderRow) else row.folder
+                fr = next(r for r in rows if isinstance(r, FolderRow) and r.path == folder)
+                for r in rows if key < " " else [fr]:
+                    if isinstance(r, FolderRow):
+                        r.collapsed = key in ("h", "\x08")
+                view = _view(rows)
+                cursor = view.index(fr if fr in view else row)
 
             elif key == "o" and isinstance(row, ToolRow):
                 dst = BIN_DIR / row.name
@@ -460,7 +490,7 @@ def _interactive(cfg: dict) -> list[str] | None:
                 else:
                     seen = {r.real for r in rows if isinstance(r, ToolRow)}
                     new_rows = folder_rows(path, current_links(), seen, is_new=True)
-                    cursor = len(rows)
+                    cursor = len(view)
                     rows += new_rows
                     message = f"Added {path}: {len(new_rows) - 1} command(s)  (enter to save)"
 
@@ -468,8 +498,8 @@ def _interactive(cfg: dict) -> list[str] | None:
                 folder = row.path if isinstance(row, FolderRow) else row.folder
                 start = next(i for i, r in enumerate(rows) if isinstance(r, FolderRow) and r.path == folder)
                 end = start + 1 + len(_kids(rows, folder))
+                cursor = next(i for i, r in enumerate(view) if r in rows[start:end])
                 del rows[start:end]
-                cursor = min(start, max(len(rows) - 1, 0))
                 message = f"Removed {folder} (its links stay; enter to save, q to undo)"
     finally:
         sys.stdout.write("\033[?25h\033[?7h\033[?1049l")
