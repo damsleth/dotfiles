@@ -76,7 +76,6 @@ SHELL_EXTS  = {".sh", ".bash", ".zsh"}   # a shell runs these through sh even wi
 SCRIPT_EXTS = SHELL_EXTS | {".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".lua"}
 VENV_NOISE  = re.compile(r"(python|pip)[\d.]*")
 SORTS       = ("added", "name", "folder")
-GENERIC_DIR = re.compile(r"bin|build|dist|[._].*")   # skipped when naming a folder: ~/x/.venv/bin sorts as "x"
 
 
 def _short(p: str | Path) -> str:
@@ -314,14 +313,12 @@ def _kids(rows: list[Row], folder: str) -> list[ToolRow]:
     return [r for r in rows if isinstance(r, ToolRow) and r.folder == folder]
 
 
-def _group_key(group: list[Row], sort: str) -> str:
-    """Sort key of a folder and its files: its path for "folder"; for "name" its lone file's name, else its own."""
-    if sort == "folder":
-        return _short(_abs(group[0].path)).lower()
-    if len(group) == 2:
-        return group[1].name.lower()
-    parts = Path(_abs(group[0].path)).parts
-    return next((p for p in reversed(parts) if not GENERIC_DIR.fullmatch(p)), parts[-1]).lower()
+def _group_key(group: list[Row], sort: str) -> tuple[int, str]:
+    """Sort key of a folder and its files. "name": the first column as shown, folder rows (paths) before
+    lone files; "folder": the folder path."""
+    if sort == "name" and len(group) == 2:
+        return 1, group[1].name.lower()
+    return 0, _short(_abs(group[0].path)).lower()
 
 
 def _view(rows: list[Row], sort: str = "added") -> list[Row]:
@@ -377,7 +374,8 @@ def _render(rows: list[Row], view: list[Row], cursor: int, top: int, sort: str, 
     """Draw one frame that fits the terminal; returns the scroll offset that keeps the cursor visible."""
     header = [
         f"{BOLD}binlink{RESET}  {DIM}→ {_short(BIN_DIR)}   ({_short(CONFIG_PATH)}){RESET}",
-        f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  h/l fold (ctrl: all)  {YELLOW}·{DIM}  s sort: {sort}"
+        f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  h/l fold (ctrl: all)  {YELLOW}·{DIM}"
+        f"  s sort: {RESET}{BOLD}{CYAN}{sort}{RESET}{DIM}"
         f"  {YELLOW}·{DIM}  r rename  {YELLOW}·{DIM}  o overwrite  {YELLOW}·{DIM}  a add folder  {YELLOW}·{DIM}  d remove folder"
         f"  {YELLOW}·{DIM}  enter apply  {YELLOW}·{DIM}  q quit{RESET}",
         "",

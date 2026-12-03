@@ -75,11 +75,10 @@ assert not os.path.lexists(H + "/bin/tool") and os.path.islink(H + "/bin/rsbin")
 drive(["h", "q"]); assert b.load_config()["collapsed"] == ["~/src/scripts"]   # saved even when quitting
 drive(["l", "q"]); assert b.load_config()["collapsed"] == []
 
-# s cycles added → name → folder, saved immediately; "name" keys a lone file by its own name, rsbin < scripts
+# s cycles added → name → folder, saved immediately; "name" sorts the first column, folder paths before lone files
 drive(["s", "q"]); cfg = b.load_config(); assert cfg["sort"] == "name", cfg
 rows = b.build_rows(cfg)
-assert b._view(rows, "name") == [rows[5], rows[0], rows[1], rows[2], rows[3]], b._view(rows, "name")
-assert b._group_key([b.FolderRow("~/x/proj/.venv/bin"), rows[1], rows[2]], "name") == "proj"
+assert b._view(rows, "name") == [rows[0], rows[1], rows[2], rows[3], rows[5]], b._view(rows, "name")
 drive(["s", "s", "q"]); assert b.load_config()["sort"] == "added"
 drive(["j", "j", "j", "j", "d", "\r"])
 assert b.load_config()["folders"] == ["~/src/scripts"] and os.path.islink(H + "/bin/rsbin")
