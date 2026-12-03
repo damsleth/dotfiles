@@ -6,6 +6,7 @@ binlink -l      list the links that point into your folders
 binlink -h      this help
 
   up/down (j/k) move · space link/unlink (on a folder: all of it) · r rename link · h/l fold/unfold folder (ctrl: all)
+  s sort: config order (added) → name → folder
   o overwrite a symlink already holding the name · a add folder · d remove folder · enter apply · q quit without changes
   A folder holding a single command shows as that one row: "name (path/to/file)".
 
@@ -16,6 +17,7 @@ profile dir (debug/, release/) is looked at, in a virtualenv only bin/, narrowed
 
 Folders live in ~/.config/binlink/config.json. The first run seeds them from the folders your
 existing links in BIN_DIR point into under CODE_DIR. Removing a folder leaves its links alone.
+Folding (h/l) and the sort (s) are saved there the moment you change them, even if you quit with q.
 Broken links (pointing into CODE_DIR or a folder at something that's gone) are listed on startup
 and by -l; o on a row relinks over one. Regular files in BIN_DIR are never overwritten.
 Env: BIN_DIR (default ~/.local/bin), CODE_DIR (default ~/code)
@@ -73,6 +75,8 @@ CARGO_JUNK  = {"deps", "build", "incremental", ".fingerprint", "examples"}   # h
 SHELL_EXTS  = {".sh", ".bash", ".zsh"}   # a shell runs these through sh even without #! or +x
 SCRIPT_EXTS = SHELL_EXTS | {".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".lua"}
 VENV_NOISE  = re.compile(r"(python|pip)[\d.]*")
+SORTS       = ("added", "name", "folder")
+GENERIC_DIR = re.compile(r"bin|build|dist|[._].*")   # skipped when naming a folder: ~/x/.venv/bin sorts as "x"
 
 
 def _short(p: str | Path) -> str:
@@ -215,8 +219,11 @@ def folder_rows(folder: str, links: dict[str, list[str]], seen: set[str], is_new
 
 def build_rows(cfg: dict) -> list[Row]:
     links, seen, rows = current_links(), set(), []
+    shut = set(cfg.get("collapsed", []))
     for f in cfg.get("folders", []):
-        rows += folder_rows(f, links, seen)
+        new = folder_rows(f, links, seen)
+        new[0].collapsed = f in shut
+        rows += new
     return rows
 
 
@@ -307,17 +314,33 @@ def _kids(rows: list[Row], folder: str) -> list[ToolRow]:
     return [r for r in rows if isinstance(r, ToolRow) and r.folder == folder]
 
 
-def _view(rows: list[Row]) -> list[Row]:
-    """Rows on screen: a folder with one file shows as just that file; a collapsed folder hides its files."""
-    out, shut = [], False
+def _group_key(group: list[Row], sort: str) -> str:
+    """Sort key of a folder and its files: its path for "folder"; for "name" its lone file's name, else its own."""
+    if sort == "folder":
+        return _short(_abs(group[0].path)).lower()
+    if len(group) == 2:
+        return group[1].name.lower()
+    parts = Path(_abs(group[0].path)).parts
+    return next((p for p in reversed(parts) if not GENERIC_DIR.fullmatch(p)), parts[-1]).lower()
+
+
+def _view(rows: list[Row], sort: str = "added") -> list[Row]:
+    """Rows on screen, folders in sort order: a folder with one file shows as just that file;
+    a collapsed folder hides its files. rows itself stays in config order."""
+    groups: list[list[Row]] = []
     for r in rows:
         if isinstance(r, FolderRow):
-            n = len(_kids(rows, r.path))
-            shut = r.collapsed and n != 1
-            if n != 1:
-                out.append(r)
-        elif not shut:
-            out.append(r)
+            groups.append([r])
+        else:
+            groups[-1].append(r)
+    if sort != "added":
+        groups.sort(key=lambda g: _group_key(g, sort))
+    out = []
+    for folder, *kids in groups:
+        if len(kids) != 1:
+            out.append(folder)
+        if len(kids) == 1 or not folder.collapsed:
+            out += kids
     return out
 
 
@@ -349,13 +372,13 @@ def _row_line(rows: list[Row], row: Row, is_cur: bool, width: int) -> str:
     return f"{mark}     {dot}  {name}  {DIM}{rel}{RESET}{tag}"
 
 
-def _render(rows: list[Row], view: list[Row], cursor: int, top: int, message: str | None,
+def _render(rows: list[Row], view: list[Row], cursor: int, top: int, sort: str, message: str | None,
             folders_changed: bool = False) -> int:
     """Draw one frame that fits the terminal; returns the scroll offset that keeps the cursor visible."""
     header = [
         f"{BOLD}binlink{RESET}  {DIM}→ {_short(BIN_DIR)}   ({_short(CONFIG_PATH)}){RESET}",
-        f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  h/l fold (ctrl: all)  {YELLOW}·{DIM}  r rename"
-        f"  {YELLOW}·{DIM}  o overwrite  {YELLOW}·{DIM}  a add folder  {YELLOW}·{DIM}  d remove folder"
+        f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  h/l fold (ctrl: all)  {YELLOW}·{DIM}  s sort: {sort}"
+        f"  {YELLOW}·{DIM}  r rename  {YELLOW}·{DIM}  o overwrite  {YELLOW}·{DIM}  a add folder  {YELLOW}·{DIM}  d remove folder"
         f"  {YELLOW}·{DIM}  enter apply  {YELLOW}·{DIM}  q quit{RESET}",
         "",
     ]
@@ -396,6 +419,13 @@ def _folders(rows: list[Row]) -> list[str]:
 def _interactive(cfg: dict) -> list[str] | None:
     """Run the picker. Returns the apply log, or None when quit without applying."""
     rows = build_rows(cfg)
+    sort = cfg.get("sort") if cfg.get("sort") in SORTS else SORTS[0]
+
+    def save_view() -> None:   # fold + sort persist right away; folder edits wait for enter
+        cfg["collapsed"] = [r.path for r in rows if isinstance(r, FolderRow) and r.collapsed]
+        cfg["sort"] = sort
+        save_config(cfg)
+
     original = _folders(rows)
     cursor = top = 0
     broken = broken_links(cfg.get("folders", []))
@@ -409,9 +439,9 @@ def _interactive(cfg: dict) -> list[str] | None:
     sys.stdout.flush()
     try:
         while True:
-            view = _view(rows)
+            view = _view(rows, sort)
             cursor = min(cursor, max(len(view) - 1, 0))
-            top = _render(rows, view, cursor, top, message, _folders(rows) != original)
+            top = _render(rows, view, cursor, top, sort, message, _folders(rows) != original)
             message = idle
             key = _read_key()
             row = view[cursor] if view else None
@@ -452,8 +482,15 @@ def _interactive(cfg: dict) -> list[str] | None:
                 for r in rows if key < " " else [fr]:
                     if isinstance(r, FolderRow):
                         r.collapsed = key in ("h", "\x08")
-                view = _view(rows)
+                view = _view(rows, sort)
                 cursor = view.index(fr if fr in view else row)
+                save_view()
+
+            elif key == "s":
+                sort = SORTS[(SORTS.index(sort) + 1) % len(SORTS)]
+                view = _view(rows, sort)
+                cursor = view.index(row) if row is not None else 0
+                save_view()
 
             elif key == "o" and isinstance(row, ToolRow):
                 dst = BIN_DIR / row.name
@@ -490,8 +527,8 @@ def _interactive(cfg: dict) -> list[str] | None:
                 else:
                     seen = {r.real for r in rows if isinstance(r, ToolRow)}
                     new_rows = folder_rows(path, current_links(), seen, is_new=True)
-                    cursor = len(view)
                     rows += new_rows
+                    cursor = next(i for i, r in enumerate(_view(rows, sort)) if r in new_rows)
                     message = f"Added {path}: {len(new_rows) - 1} command(s)  (enter to save)"
 
             elif key == "d" and row is not None:

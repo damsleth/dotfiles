@@ -296,7 +296,8 @@ Helper scripts (executable, not stow packages):
   symlinking scripts and binaries from a saved list of source folders into
   `~/.local/bin`: space links/unlinks, `r` renames, `a`/`d` add/remove a
   folder, `o` overwrites a symlink already holding the name (never a file), `h`/`l`
-  fold/unfold a folder to one `(linked/total)` row (ctrl+h/ctrl+l: every folder), enter applies. A folder with a
+  fold/unfold a folder to one `(linked/total)` row (ctrl+h/ctrl+l: every folder), `s` cycles the sort
+  (config order, name, folder path), enter applies. Fold state and sort are saved to the config immediately. A folder with a
   single command shows as one `name (path)` row. Broken links into `~/code`/the folders are listed on startup and by `-l`. Recognises +x, `#!` and `.sh` files; scans build
   output too (cargo `target/<profile>/` top level, venv `bin/` narrowed to the sibling
   `pyproject.toml` `[project.scripts]`). Folders live
