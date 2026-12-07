@@ -88,7 +88,7 @@ private/
 ├── Brewfile                         # private Homebrew entries
 ├── <tool>/                         # personal tool configs (own emails/tenants)
 ├── ssh/.ssh/config.d/personal       # real hosts/IPs/users (Include'd by public config)
-├── ssh/.ssh/{*.pub,kswon-askpass.sh}# identity material + helpers
+├── ssh/.ssh/{*.pub,*-askpass.sh}    # identity material + helpers
 ├── zsh/.config/zsh/local.zsh               # host-specific / secrets-touching shell funcs
 └── _scripts/{repos.txt,local-tools.txt,tools-restore.sh}
 ```
