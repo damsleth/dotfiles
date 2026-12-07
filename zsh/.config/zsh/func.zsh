@@ -8,6 +8,15 @@
 # NOTE: personal/host-specific functions (kswon, serveDT, mfa, unepwd, …) live
 # in the private overlay's ~/.config/zsh/local.zsh, not here. See _main.zsh.
 
+# torsh = subshell with proxy env vars pointed at Tor's SOCKS port (socks5h: DNS via Tor too).
+# torsocks can't wrap SIP-protected binaries (/bin/zsh, /usr/bin/curl) on macOS.
+# Only tools that honour *_PROXY are covered; others still connect directly.
+torsh() {
+  local p=socks5h://127.0.0.1:${TOR_SOCKS_PORT:-9050}
+  ALL_PROXY=$p HTTPS_PROXY=$p HTTP_PROXY=$p all_proxy=$p https_proxy=$p http_proxy=$p \
+    NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 zsh "$@"
+}
+
 # kitty/ghostty set TERM=xterm-kitty / xterm-ghostty, which breaks PSReadLine's
 # line redraw (ghost-typed suggestions, dead backspace). Force xterm-256color
 # for pwsh only, since .NET's terminfo detection runs once at process start.
