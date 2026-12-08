@@ -104,6 +104,8 @@ kitty/.config/kitty/local.conf
 ghostty/.config/ghostty/local.conf
 karabiner/.config/karabiner/karabiner.json*
 btop-*/.config/btop/btop.conf
+# btop's stock themes, copied in for builds that don't ship them
+btop-*/.config/btop/themes/
 nvim/.config/nvim/lazyvim.json
 nvim/.config/nvim/lua/dotfiles-theme.lua
 vscode/Library/Application Support/Code/User/settings.json
