@@ -6,7 +6,7 @@ command-palette-entry = title:"Pick Theme...",description:"Switch theme via fzf 
 
 # >>> ghostty-installer:hotkey-show-hide (managed: do not edit between markers) >>>
 # Show/hide Ghostty globally (like iTerm hotkey, no quake dropdown)
-keybind = global:alt+space=toggle_visibility
+# keybind = global:alt+space=toggle_visibility
 # <<< ghostty-installer:hotkey-show-hide <<<
 
 # >>> ghostty-installer:hotkey-transparency (managed: do not edit between markers) >>>
