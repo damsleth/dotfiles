@@ -5,7 +5,7 @@
 # Most recent additions at the top
 # Last updated 2026-09-12
 
-# NOTE: personal/host-specific functions (kswon, serveDT, mfa, unepwd, …) live
+# NOTE: personal/host-specific functions (kswon, serveDT, …) live
 # in the private overlay's ~/.config/zsh/local.zsh, not here. See _main.zsh.
 
 # torsh = subshell with proxy env vars pointed at Tor's SOCKS port (socks5h: DNS via Tor too).
@@ -34,7 +34,7 @@ unalias q 2>/dev/null
     (( $+commands[codex] && $+commands[jq] )) || { echo 'q: codex and jq are required' >&2; return 1; }
 
     command codex \
-      --model "${MODEL_CODEX:-gpt-5.6-luna}" \
+      --model "${MODEL_CODEX:-gpt-6-luna}" \
       --config model_reasoning_effort=none \
       --config project_doc_max_bytes=0 \
       --config skills.max_context_tokens=1 \

@@ -73,7 +73,6 @@ light() {
 }
 
 alias b='cd "${BRAIN_DIR:-$HOME/brain}"'
-alias ksp="~/Library/Application Support/Steam/steamapps/common/Kerbal Space Program"
 alias notes='cd "${BRAIN_DIR:-$HOME/brain}/vault"'
 alias light-mode="dark-mode off" # disable dark mode
 alias lsoft="lsof -nPi tcp" # list open TCP ports
