@@ -25,7 +25,7 @@ No framework, no Oh-My-Zsh. Just plain zsh, lazy-loading where it matters, and a
 | [`ghcs.zsh`](ghcs.zsh)          | GitHub Copilot CLI wrappers — `ghcs` (suggest + run a command) and `ghce` (explain a command). |
 | [`comp.zsh`](comp.zsh)          | Completion setup: `compinit`, `fpath` additions, cached bun/1Password completions, and the `opinit` 1Password sign-in helper. |
 | [`secrets.zsh`](secrets.zsh)    | On-demand secret retrieval from 1Password. `OP_SECRETS` maps env-var names to commit-safe `op://` references; `secret NAME` resolves one into the shell only when asked. |
-| [`tmux.zsh`](tmux.zsh)          | tmux session helpers — `ta` (attach/create), `rt` (remote sessions over SSH), `t`. |
+| [`tmux.zsh`](tmux.zsh)          | tmux session helpers — `ta` (attach/create), `t`. |
 | [`starship.toml`](starship.toml) | [Starship](https://starship.rs) prompt config (loaded via `STARSHIP_CONFIG` in `source.zsh`). |
 | [`late.zsh`](late.zsh)          | Sourced from `.zshrc` after `_main.zsh` finishes: iTerm2 shell integration, a PATH safety-net script, and a couple of env vars that don't care what loaded before them. |
 

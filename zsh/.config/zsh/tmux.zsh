@@ -19,6 +19,4 @@ tmux-attach(){
 }
 alias ta='tmux-attach'
 
-# Personal remote-tmux (Craycon/GTH) lives in the private overlay's local.zsh.
-
 alias t='tmux'
