@@ -7,9 +7,8 @@
 
 set -euo pipefail
 
-if ! command -v fzf >/dev/null 2>&1 && command -v brew >/dev/null 2>&1; then
-  PATH="$(brew --prefix)/bin:$PATH"
-fi
+# kitty launched from Finder/Dock gives overlays a bare PATH (no brew, no fzf).
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 config_dir="${KITTY_CONFIG_DIRECTORY:-$HOME/.config/kitty}"
