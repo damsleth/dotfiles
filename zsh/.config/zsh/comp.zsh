@@ -18,8 +18,6 @@ else
   # fpath additions must happen BEFORE compinit so completion functions resolve
   fpath+=~/.zfunc
   [[ -n "$DOCKER_CONFIG" ]] && fpath=("$DOCKER_CONFIG/completions" $fpath)
-  # argcomplete (previously in .zshenv)
-  fpath=( ${IDF_TOOLS_PATH:-$HOME/.espressif}/python_env/*/lib/python*/site-packages/argcomplete/bash_completion.d(N) "${fpath[@]}" )
   [[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/share/zsh/site-functions" ]] && \
       fpath=( "$HOMEBREW_PREFIX/share/zsh/site-functions" "${fpath[@]}" )
 
