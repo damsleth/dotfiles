@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Self-check for binlink.py: command detection, cargo/venv pruning, first-run seed, taken names, TUI apply.
+# Self-check for binlink.py: command detection, cargo/venv pruning, first-run seed, taken names, TUI apply,
+# repo-binary discovery, linking single files (CLI and a).
 # ponytail: fake HOME + BIN_DIR in a tmpdir, keys fed straight into _interactive. Run: ./test-binlink.sh
 set -euo pipefail
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/binlink.py"
@@ -93,6 +94,29 @@ drive(["j", "j", "o", "\r"]); assert os.readlink(H + "/bin/b") == H + "/src/scri
 drive(["j", "j", "j", "r", "\r"], prompts=["gone"])                    # row 3: tool, linked as tool
 assert os.readlink(H + "/bin/gone") == H + "/src/scripts/tool" and not os.path.lexists(H + "/bin/tool")
 assert b.broken_links(["~/src/scripts"]) == []
+
+# repo-named native binaries are listed without a folder; d leaves them; files link by hand (CLI and a)
+import shutil
+os.makedirs(H + "/src/zap/bin"); os.makedirs(H + "/src/loose")
+shutil.copy("/bin/echo", H + "/src/zap/bin/zap")                       # name = repo name: auto-found
+shutil.copy("/bin/echo", H + "/src/zap/bin/zip")                       # other name: not
+open(H + "/src/zap/zap.c", "w").write("int main(){}\n")                  # repo name, not a binary: not
+shutil.copy("/bin/echo", H + "/src/loose/thing")
+open(H + "/src/loose/other.sh", "w").write("echo\n")
+cfg = b.load_config(); rows = b.build_rows(cfg)
+zap = next(r for r in rows if isinstance(r, b.ToolRow) and r.folder == "~/src")
+assert [r.path for r in b._kids(rows, "~/src")] == [H + "/src/zap/bin/zap"], rows
+n = b._view(rows, cfg.get("sort", "added")).index(zap)
+drive(["j"] * n + [" ", "d", "\r"])                                    # d on it refused, space links it
+assert os.readlink(H + "/bin/zap") == H + "/src/zap/bin/zap" and b.load_config()["folders"] == ["~/src/scripts"]
+sys.argv = ["binlink", "~/src/loose/thing"]; b.main(); b.main()        # second run: already linked, no error
+assert os.readlink(H + "/bin/thing") == H + "/src/loose/thing"
+assert b.load_config()["folders"] == ["~/src/scripts", "~/src/loose/thing"], b.load_config()
+drive(["a", " ", "\r"], prompts=["~/src/loose/other.sh"])             # a takes a file; cursor lands on it
+assert os.readlink(H + "/bin/other") == H + "/src/loose/other.sh" and os.access(H + "/src/loose/other.sh", os.X_OK)
+assert b.load_config()["folders"][-1] == "~/src/loose/other.sh"
+drive(["a", "\r"], prompts=["~/src/zap/bin/zap"])                     # already listed (auto): not added
+assert b.load_config()["folders"][-1] == "~/src/loose/other.sh"
 
 # A corrupt config is never replaced, even if the user applies changes.
 b.CONFIG_PATH.write_text('{broken')

@@ -2,15 +2,19 @@
 """binlink: pick which scripts and binaries from your source folders are symlinked into ~/.local/bin.
 
 binlink         interactive picker
+binlink FILE    link FILE into BIN_DIR as is (and add it to the picker unless a folder already covers it)
 binlink -l      list the links that point into your folders
 binlink -h      this help
 
   up/down (j/k) move · space link/unlink (on a folder: all of it) · r rename link · h/l fold/unfold folder (ctrl: all)
   s sort: config order (added) → name → folder
-  o overwrite a symlink already holding the name · a add folder · d remove folder · enter apply · q quit without changes
-  A folder holding a single command shows as that one row: "name (path/to/file)".
+  o overwrite a symlink already holding the name · a add folder or file · d remove folder/file · enter apply
+  q quit without changes. A folder holding a single command shows as that one row: "name (path/to/file)".
 
 A file counts as a command when it is executable, starts with #!, or ends in .sh/.bash/.zsh.
+A file added by hand is linked whatever it is. Native binaries (Mach-O/ELF, per `file`) named after
+their repo, CODE_DIR/<repo>/**/<repo>[.ext] up to 3 dirs deep, are listed under CODE_DIR without
+being added; hidden dirs are skipped there.
 Folders are scanned recursively, build output included: in a cargo target/ only the top of each
 profile dir (debug/, release/) is looked at, in a virtualenv only bin/, narrowed to the
 [project.scripts] of the pyproject.toml beside it so dependency commands stay out.
@@ -117,6 +121,8 @@ def project_scripts(venv: str) -> set[str] | None:
 
 
 def scan(folder: str) -> list[str]:
+    if os.path.isfile(_abs(folder)):   # a file added by hand
+        return [_abs(folder)]
     out = []
     for dirpath, dirs, files in os.walk(_abs(folder)):
         if "pyvenv.cfg" in files:                          # virtualenv: commands only in bin/
@@ -128,6 +134,34 @@ def scan(folder: str) -> list[str]:
         names = project_scripts(venv) if os.path.basename(dirpath) == "bin" and os.path.isfile(os.path.join(venv, "pyvenv.cfg")) else None
         out += [p for p in (os.path.join(dirpath, f) for f in sorted(files))
                 if is_command(p) and (names is None or os.path.basename(p) in names)]
+    return out
+
+
+def _native_exe(p: str) -> bool:
+    if os.path.islink(p):
+        return False
+    try:
+        desc = subprocess.run(["file", "-b", "--", p], capture_output=True, text=True).stdout
+    except OSError:   # no `file` (minimal Alpine): nothing auto-found
+        return False
+    first = desc.split("\n", 1)[0]   # fat Mach-O adds a line per arch
+    return "executable" in first and ("Mach-O" in first or "ELF" in first)
+
+
+def repo_binaries() -> list[str]:
+    """Native executables named after their repo: CODE_DIR/<repo>/**/<repo>[.ext], at most 3 dirs down."""
+    try:
+        repos = sorted((e for e in os.scandir(CODE_DIR) if e.is_dir() and not e.name.startswith(".")), key=lambda e: e.name)
+    except OSError:
+        return []
+    out = []
+    for repo in repos:
+        for dirpath, dirs, files in os.walk(repo.path):
+            # depth cap: a full walk of ~/code takes seconds, repo binaries sit near the top (target/release/x)
+            deep = dirpath[len(repo.path):].count(os.sep) >= 3
+            dirs[:] = [] if deep else sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+            out += [p for p in (os.path.join(dirpath, f) for f in sorted(files) if os.path.splitext(f)[0] == repo.name)
+                    if _native_exe(p)]
     return out
 
 
@@ -184,6 +218,7 @@ class FolderRow:
     path: str            # as stored in the config
     is_new: bool = False
     collapsed: bool = False
+    auto: bool = False   # repo binaries found under CODE_DIR; never saved as a folder
 
 
 @dataclass
@@ -204,9 +239,10 @@ class ToolRow:
 Row = FolderRow | ToolRow
 
 
-def folder_rows(folder: str, links: dict[str, list[str]], seen: set[str], is_new: bool = False) -> list[Row]:
+def folder_rows(folder: str, links: dict[str, list[str]], seen: set[str], is_new: bool = False,
+                paths: list[str] | None = None) -> list[Row]:
     rows: list[Row] = [FolderRow(folder, is_new)]
-    for p in scan(folder):
+    for p in scan(folder) if paths is None else paths:
         real = os.path.realpath(p)
         if real in seen:   # nested or overlapping folders: the first one owns the file
             continue
@@ -223,6 +259,10 @@ def build_rows(cfg: dict) -> list[Row]:
         new = folder_rows(f, links, seen)
         new[0].collapsed = f in shut
         rows += new
+    auto = folder_rows(_short(CODE_DIR), links, seen, paths=repo_binaries())   # last: configured folders own a file
+    if len(auto) > 1:
+        auto[0].auto, auto[0].collapsed = True, auto[0].path in shut
+        rows += auto
     return rows
 
 
@@ -347,7 +387,7 @@ def _row_line(rows: list[Row], row: Row, is_cur: bool, width: int) -> str:
         kids = _kids(rows, row.path)
         dot = (f"{GREEN}{CHECK}{RESET}" if kids and all(k.want for k in kids)
                else f"{YELLOW}{HALF}{RESET}" if any(k.want for k in kids) else f"{DIM}{EMPTY}{RESET}")
-        tag = f"  {GREEN}← new{RESET}" if row.is_new else ""
+        tag = f"  {GREEN}← new{RESET}" if row.is_new else f"  {DIM}repo binaries{RESET}" if row.auto else ""
         empty = f"  {DIM}(no commands found){RESET}" if not kids else ""
         count = f"  {DIM}({sum(k.want for k in kids)}/{len(kids)}){RESET}" if row.collapsed and kids else ""
         return f"{mark}{dot}  {BOLD}{_short(_abs(row.path))}{RESET}{count}{tag}{empty}"
@@ -376,7 +416,7 @@ def _render(rows: list[Row], view: list[Row], cursor: int, top: int, sort: str, 
         f"{BOLD}binlink{RESET}  {DIM}→ {_short(BIN_DIR)}   ({_short(CONFIG_PATH)}){RESET}",
         f"{DIM}up/down navigate  {YELLOW}·{DIM}  space link/unlink  {YELLOW}·{DIM}  h/l fold (ctrl: all)  {YELLOW}·{DIM}"
         f"  s sort: {RESET}{BOLD}{CYAN}{sort}{RESET}{DIM}"
-        f"  {YELLOW}·{DIM}  r rename  {YELLOW}·{DIM}  o overwrite  {YELLOW}·{DIM}  a add folder  {YELLOW}·{DIM}  d remove folder"
+        f"  {YELLOW}·{DIM}  r rename  {YELLOW}·{DIM}  o overwrite  {YELLOW}·{DIM}  a add folder/file  {YELLOW}·{DIM}  d remove"
         f"  {YELLOW}·{DIM}  enter apply  {YELLOW}·{DIM}  q quit{RESET}",
         "",
     ]
@@ -411,7 +451,7 @@ def _render(rows: list[Row], view: list[Row], cursor: int, top: int, sort: str, 
 
 
 def _folders(rows: list[Row]) -> list[str]:
-    return [r.path for r in rows if isinstance(r, FolderRow)]
+    return [r.path for r in rows if isinstance(r, FolderRow) and not r.auto]
 
 
 def _interactive(cfg: dict) -> list[str] | None:
@@ -513,15 +553,20 @@ def _interactive(cfg: dict) -> list[str] | None:
                     row.name, row.want = new, True
 
             elif key == "a":
-                path = _prompt_inline("Add folder")
+                path = _prompt_inline("Add folder or file")
                 if path:
                     path = _short(_abs(path))
+                hit = path and next((r for r in rows if isinstance(r, ToolRow)
+                                     and r.real == os.path.realpath(_abs(path))), None)
                 if not path:
                     message = "Add cancelled."
-                elif not os.path.isdir(_abs(path)):
-                    message = f"Not a directory: {path}"
+                elif not os.path.exists(_abs(path)):
+                    message = f"Not found: {path}"
                 elif _abs(path) in {_abs(f) for f in _folders(rows)}:
                     message = f"Already a folder: {path}"
+                elif hit:
+                    message = f"Already listed: {path}"
+                    cursor = view.index(hit) if hit in view else cursor
                 else:
                     seen = {r.real for r in rows if isinstance(r, ToolRow)}
                     new_rows = folder_rows(path, current_links(), seen, is_new=True)
@@ -532,6 +577,9 @@ def _interactive(cfg: dict) -> list[str] | None:
             elif key == "d" and row is not None:
                 folder = row.path if isinstance(row, FolderRow) else row.folder
                 start = next(i for i, r in enumerate(rows) if isinstance(r, FolderRow) and r.path == folder)
+                if rows[start].auto:
+                    message = "Repo binaries are found anew every run; nothing to remove."
+                    continue
                 end = start + 1 + len(_kids(rows, folder))
                 cursor = next(i for i, r in enumerate(view) if r in rows[start:end])
                 del rows[start:end]
@@ -539,6 +587,29 @@ def _interactive(cfg: dict) -> list[str] | None:
     finally:
         sys.stdout.write("\033[?25h\033[?7h\033[?1049l")
         sys.stdout.flush()
+
+
+def link_file(arg: str) -> None:
+    p = _abs(arg)
+    if not os.path.isfile(p):
+        sys.exit(f"binlink: not a file: {arg}")
+    cfg = load_config()
+    rows = build_rows(cfg)
+    real = os.path.realpath(p)
+    row = next((r for r in rows if isinstance(r, ToolRow) and r.real == real), None)
+    if row is None:
+        row = ToolRow(_short(p), p, real, default_name(p))
+        rows.append(row)
+        cfg["folders"] = cfg.get("folders", []) + [row.folder]
+        save_config(cfg)
+    if row.linked:
+        print(f"already linked: {', '.join(row.linked)} → {_short(p)}")
+        return
+    why = taken(rows, row, row.name)
+    if why:
+        sys.exit(f"binlink: {why} (in the picker)")
+    row.want = True
+    print("\n".join(apply([row])))
 
 
 def main() -> None:
@@ -552,6 +623,8 @@ def main() -> None:
                 print(f"{', '.join(r.linked):<24} → {_short(r.path)}")
         for name, target in broken_links(cfg.get("folders", [])):
             print(f"{name:<24} → {_short(target)}  (broken)")
+    elif len(args) == 1 and not args[0].startswith("-"):
+        link_file(args[0])
     elif args:
         sys.exit(f"unknown option: {' '.join(args)}  (try -h)")
     elif not (sys.stdin.isatty() and sys.stdout.isatty()):

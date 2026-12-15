@@ -300,7 +300,9 @@ Helper scripts (executable, not stow packages):
   (config order, name as shown with folder rows first, folder path), enter applies. Fold state and sort are saved to the config immediately. A folder with a
   single command shows as one `name (path)` row. Broken links into `~/code`/the folders are listed on startup and by `-l`. Recognises +x, `#!` and `.sh` files; scans build
   output too (cargo `target/<profile>/` top level, venv `bin/` narrowed to the sibling
-  `pyproject.toml` `[project.scripts]`). Folders live
+  `pyproject.toml` `[project.scripts]`). Native binaries named after their repo
+  (`~/code/<repo>/**/<repo>`, ≤3 dirs deep, Mach-O/ELF per `file`) are listed without a folder;
+  `binlink FILE` or `a` with a file path links any single file. Folders live
   in `~/.config/binlink/config.json`, seeded on first run from existing links.
   Never overwrites a regular file. `-l` lists managed links. Self-check:
   `_scripts/test-binlink.sh`. Itself symlinked to `~/.local/bin/binlink`.
