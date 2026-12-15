@@ -25,6 +25,7 @@ pwsh() { TERM=xterm-256color command pwsh "$@" }
 # q = ask codex a question.
 # uses the lightest gpt model with no reasoning effort to get fast responses
 # e.g. codex -s read-only --skip-git-repo-check e "hello"
+# approval_policy goes after `exec`: the top-level --ask-for-approval doesn't reach the exec thread and triggers a stderr warning
 unalias q 2>/dev/null
 
 
@@ -53,8 +54,8 @@ unalias q 2>/dev/null
       --disable sleep_tool \
       --disable skill_search \
       --sandbox read-only \
-      --ask-for-approval never \
       exec \
+      --config 'approval_policy="never"' \
       --ephemeral \
       --ignore-user-config \
       --ignore-rules \
