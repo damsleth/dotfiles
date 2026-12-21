@@ -169,6 +169,7 @@ Package managers: **Homebrew + mas** on macOS, **apt + snap** on Debian/Ubuntu/W
 - `_scripts/bootstrap-fresh-linux.sh` -> Debian/Ubuntu/Alpine first-boot orchestrator (apt/snap or apk, language managers, toolchains, ...).
 - `_scripts/macos.sh` -> `defaults write` for Finder, Dock, keyboard, screenshots (macOS).
 - `_scripts/dock.sh` -> rebuilds Dock layout via dockutil (macOS).
+- `_scripts/lowmem.sh` -> frees RAM before a big model load: dry run, `run`, `restore` (macOS).
 - `_scripts/secrets-restore.sh` -> restores `~/.config/zsh/.env` and SSH private keys from 1Password refs supplied by environment variables.
 - `_scripts/audit-public.sh` -> checks public leak patterns, SSH config, package catalog drift, syntax, and Stow simulation.
 - `_scripts/permissions-checklist.sh` -> prints macOS permission/system-extension follow-ups.
