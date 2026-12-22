@@ -131,6 +131,8 @@ feature branches or PRs.
    - Ubuntu VPS (zsh, apt)
    - WSL on Windows (zsh)
    - Alpine Linux (zsh, apk; often root-only, musl so Node comes from apk not fnm)
+   - Wallace Linux (Arch Linux ARM with niri on a MacBook; zsh, pacman; Cmd belongs to the window manager,
+     so kitty's Linux keys and font are in `kitty/.config/kitty/linux.conf`)
    - native Windows (PowerShell 7, winget, Git Bash for `_scripts/*.sh`)
 
    macOS-only packages: `karabiner`, `vscode`

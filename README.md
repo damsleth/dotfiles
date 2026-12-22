@@ -4,9 +4,9 @@ Cross-platform dotfiles by [@damsleth](https://github.com/damsleth), managed
 with [GNU Stow](https://www.gnu.org/software/stow/). Zsh + Starship (no
 oh-my-zsh), Neovim, modern terminals, and a batteries-included CLI toolbox.
 
-Works across macOS (zsh), Ubuntu (zsh), WSL, Alpine and native Windows (PowerShell 7).
+Works across macOS (zsh), Ubuntu (zsh), WSL, Alpine, Arch and native Windows (PowerShell 7).
 Packages come from **Homebrew + mas** on macOS, **apt + snap** on Debian/Ubuntu/WSL,
-**apk** on Alpine and **winget** on Windows (see *Windows* below).
+**apk** on Alpine, **pacman** on Arch and **winget** on Windows (see *Windows* below).
 
 **New here?** Clone it, run `./bootstrap.sh`, and pick what you want from the
 checkbox wizard — start with the **Minimal** or **Recommended** preset and toggle
@@ -131,7 +131,8 @@ just drives the same underlying scripts you can also run on their own
 
 On Linux, `bootstrap.sh` also apt-installs `bat`, `golang-go`, `snapd` then
 `snap install`s `core`/`msedit` (the `bat` binary is symlinked from `batcat`).
-On Alpine it `apk add`s `bat`, `go`, `yt-dlp` instead (no snap).
+On Alpine it `apk add`s `bat`, `go`, `yt-dlp` instead (no snap); on Arch `pacman` installs those
+and `gcc`, where missing.
 Restart your shell (or `source ~/.zshrc`) when it finishes.
 
 > **Coming from iTerm2 + oh-my-zsh?** This uses Starship instead of oh-my-zsh and
@@ -161,10 +162,10 @@ grants, 1Password SSH Agent, VS Code Settings Sync).
 
 ### What gets installed where
 
-Package managers: **Homebrew + mas** on macOS, **apt + snap** on Debian/Ubuntu/WSL, **apk** on Alpine.
+Package managers: **Homebrew + mas** on macOS, **apt + snap** on Debian/Ubuntu/WSL, **apk** on Alpine, **pacman** on Arch.
 
 - `Brewfile` -> macOS formulae, casks, fonts, mas (App Store) apps. Run with `brew bundle --file=Brewfile`.
-- `bootstrap.sh` -> symlinks dotfile packages into `$HOME` via stow; on Linux also runs the apt/snap (or Alpine apk) installs.
+- `bootstrap.sh` -> symlinks dotfile packages into `$HOME` via stow; on Linux also runs the apt/snap (or Alpine apk, Arch pacman) installs.
 - `_scripts/bootstrap-fresh.sh` -> macOS first-boot orchestrator (Homebrew, brew bundle, toolchains, secrets, ...).
 - `_scripts/bootstrap-fresh-linux.sh` -> Debian/Ubuntu/Alpine first-boot orchestrator (apt/snap or apk, language managers, toolchains, ...).
 - `_scripts/macos.sh` -> `defaults write` for Finder, Dock, keyboard, screenshots (macOS).

@@ -132,6 +132,9 @@ SNAP_PACKAGES=(core msedit whisper-cpp)
 # binary `bat` directly, so no batcat link is needed.
 APK_PACKAGES=(bat go jq yt-dlp)
 
+# Arch equivalents (no snap there either). gcc: nvim builds its syntax parsers with it.
+PACMAN_PACKAGES=(bat gcc go jq yt-dlp)
+
 # Run as root directly when we already are (Alpine is often root-only, no sudo).
 as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
 
@@ -146,8 +149,8 @@ select_packages() {
     fi
     if [[ ! -x "$WIZARD" ]]; then
         warn "dotfiles-wizard.sh not found/executable — falling back to a built-in recommended set"
-        SELECTED=(dotconf zsh vim nvim trippy glow lf hushlogin)
-        [[ "$PLATFORM" == "macos" ]] && SELECTED+=(ghostty kitty btop-macos) || SELECTED+=(btop-linux)
+        SELECTED=(dotconf zsh vim nvim trippy glow lf hushlogin kitty)
+        [[ "$PLATFORM" == "macos" ]] && SELECTED+=(ghostty btop-macos) || SELECTED+=(btop-linux)
         return
     fi
     # --tab dotfiles --emit → single-tab picker that prints chosen keys to stdout
@@ -210,6 +213,19 @@ install_apk_packages() {
     fi
 }
 
+install_pacman_packages() {
+    local missing  # unquoted below: one word per package
+    missing="$(pacman -T "${PACMAN_PACKAGES[@]}" || true)"  # prints what is not installed; needs no root
+    if [[ -z "$missing" ]]; then skip "pacman packages (already installed)"; return; fi
+    if [[ $DRY_RUN -eq 1 ]]; then
+        skip "would run: sudo pacman -S --needed" $missing
+    else
+        info "Installing pacman packages:" $missing
+        as_root pacman -S --needed --noconfirm $missing \
+            || warn "pacman could not install them. Not found on the mirror? Update the system first, then run this again."
+    fi
+}
+
 install_snap_packages() {
     if [[ $DRY_RUN -eq 0 ]] && ! command -v snap >/dev/null 2>&1; then
         skip "snap not found — skipping snap packages (is snapd installed/running?)"; return
@@ -262,12 +278,15 @@ if [[ -d "$DOTFILES_PRIVATE" ]]; then
     for d in "$DOTFILES_PRIVATE"/*/; do
         pkg="$(basename "$d")"
         [[ "$pkg" == _* ]] && continue  # _scripts, _base: never stowed
+        [[ "$PLATFORM" == "linux" && "$pkg" == "powershell" ]] && continue  # a Windows profile, linked by hand there
         stow_one "$DOTFILES_PRIVATE" "$pkg"
     done
 fi
 
 if [[ "$PLATFORM" == "linux" ]] && command -v apk >/dev/null 2>&1; then
     echo; info "Installing Alpine (apk) packages..."; install_apk_packages
+elif [[ "$PLATFORM" == "linux" ]] && command -v pacman >/dev/null 2>&1; then
+    echo; info "Installing Arch (pacman) packages..."; install_pacman_packages
 elif [[ "$PLATFORM" == "linux" ]]; then
     echo; info "Installing Linux (apt) packages..."; install_apt_packages
     echo; info "Installing snap packages...";        install_snap_packages
