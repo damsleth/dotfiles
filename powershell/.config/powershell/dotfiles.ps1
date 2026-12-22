@@ -13,9 +13,11 @@
 # interactive: a prompt, completions or a greeting are wasted time there, and
 # anything printed lands in the output a caller is trying to capture.
 # -NoExit with a -Command is still a shell someone types into (VS Code's
-# terminal starts pwsh that way to load its shell integration).
+# terminal starts pwsh that way to load its shell integration), and
+# so is the PowerShell extension's terminal, which passes no -NoExit.
 $DotfilesArgs = [Environment]::GetCommandLineArgs()
 $DotfilesInteractive = ($DotfilesArgs -match '^-NoExit$') -or
+                       ($Host.Name -eq 'Visual Studio Code Host') -or
                        -not ($DotfilesArgs -match '^-(c|Command|EncodedCommand|File|f)$')
 
 # --- environment ------------------------------------------------------------
