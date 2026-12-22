@@ -35,7 +35,7 @@ Files (override with env):
   ~/.config/repo-sync/config.json       REPO_SYNC_CONFIG  repos deselected from the sync
   ~/.local/state/repo-sync/state.json  REPO_SYNC_STATE   last-sync timestamp + per-repo state, rewritten every run
 
-Env: CODE_DIR (default: ~/code)
+Env: CODE_DIR (default: ~/code), REPO_SYNC_TIMEOUT (seconds per pull, default 60)
 EOF
 }
 
@@ -189,6 +189,11 @@ configure() {
 n_total=0 n_clean=0 n_dirty=0 n_pulled=0 n_uptodate=0 n_skipped=0 n_error=0 n_excluded=0
 records="$(mktemp)"; trap 'rm -f "$records"' EXIT
 
+# Azure DevOps reports a missing/forbidden repo but keeps the SSH session open,
+# so an unbounded pull hangs the whole run. No timeout(1) (stock macOS): unbounded.
+LIMIT=()
+command -v timeout >/dev/null && LIMIT=(timeout "${REPO_SYNC_TIMEOUT:-60}")
+
 # ponytail: sequential; network-bound pulls over ~90 repos are fine for a manual tool.
 # Add `xargs -P` only if this gets annoyingly slow.
 for rel in "${REPOS[@]}"; do
@@ -231,7 +236,7 @@ for rel in "${REPOS[@]}"; do
   elif [ "${dirty_n:-0}" -gt 0 ]; then
     action="${C_DIM}skip: dirty${C_RST}"; action_p="skip: dirty"; n_skipped=$((n_skipped+1))
   else
-    if out="$(git -C "$repo" pull --ff-only --quiet 2>&1)"; then
+    if out="$(${LIMIT[@]+"${LIMIT[@]}"} git -C "$repo" pull --ff-only --quiet 2>&1)"; then
       if [ "${behind:-0}" -gt 0 ]; then
         action="${C_GRN}pulled${C_RST}"; action_p=pulled; n_pulled=$((n_pulled+1))
       else
