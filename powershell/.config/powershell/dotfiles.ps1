@@ -19,6 +19,12 @@ $DotfilesInteractive = ($DotfilesArgs -match '^-NoExit$') -or
                        -not ($DotfilesArgs -match '^-(c|Command|EncodedCommand|File|f)$')
 
 # --- environment ------------------------------------------------------------
+# The settings layers (dotconf), rendered for PowerShell by `dotfiles apply`
+# (_scripts/apply.d/26-pwsh.sh). Loaded first: like ~/.zshenv, the layers win
+# over inherited values. Change one with `dotfiles set KEY VALUE`.
+$dotconfPs1 = Join-Path $PSScriptRoot 'dotconf.ps1'
+if (Test-Path $dotconfPs1) { . $dotconfPs1 }
+
 # bootstrap.ps1 persists these for the user; the fallbacks cover a box where
 # it hasn't run yet. Forward slashes: the same value works for Windows tools,
 # PowerShell and the Git Bash scripts.

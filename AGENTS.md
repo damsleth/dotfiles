@@ -64,7 +64,9 @@ karabiner, cmux, herdr, lazyvim.json, VS Code settings, `~/.zshrc`; plus the
 private overlay's own app-owned files) are
 not tracked. Renderers in `_scripts/apply.d/` (both repos) produce them:
 - apps with includes get an untracked overlay rendered from settings (kitty
-  `include local.conf`, ghostty `config-file = ?local.conf`, omp `PI_CONFIG_FILES`);
+  `include local.conf`, ghostty `config-file = ?local.conf`, omp `PI_CONFIG_FILES`,
+  PowerShell `~/.config/powershell/dotconf.ps1` from `26-pwsh.sh`: every layer key
+  as `$env:KEY = '...'`, MSYS paths turned into `C:/...` under Git Bash);
 - JSON apps get the tracked keys in `_base/<app>/` merged in (`dc_json_merge`,
   base wins on its keys, the app's own keys stay);
 - the rest are seeded once from `_base/` (`dc_seed`).
@@ -402,16 +404,20 @@ its `Install.ps1` (uses `$PSScriptRoot`, so it registers against this checkout).
 Generated runtime artifacts are gitignored per-util.
 
 - `bootstrap.ps1` (repo root) - the Windows bootstrap: winget packages, user
-  env vars, package links, `$PROFILE`, binlink launchers. Idempotent; `-DryRun`,
-  `-Only`/`-Skip packages,env,links,profile,commands`.
+  env vars, package links (`dotconf` from both repos too), `$PROFILE`, binlink
+  launchers, then only the Windows-safe renderers (`dotfiles apply pwsh nvim
+  app-state`). Not the full apply, the `dotfiles` CLI or the post-merge hook:
+  the private renderers (Claude settings, Codex AGENTS.md, ...) still assume
+  macOS/Linux tooling. Idempotent; `-DryRun`,
+  `-Only`/`-Skip packages,env,links,profile,commands,apply`.
 
 - `_scripts/windows/winget-packages.txt` - curated winget IDs, the Brewfile's
   Windows counterpart (commented IDs are the REVIEW block). The private
   overlay's `_scripts/windows/winget-packages.txt` is installed too if present.
 
 - `powershell/.config/powershell/{dotfiles,alias}.ps1` - the shared pwsh base
-  (env fallbacks, fnm, starship with the zsh `starship.toml`, zoxide as `j`,
-  PSReadLine) and the portable subset of the zsh aliases under the same names.
+  (the settings layers via the rendered `dotconf.ps1`, env fallbacks, fnm,
+  starship with the zsh `starship.toml`, zoxide as `j`, PSReadLine) and the portable subset of the zsh aliases under the same names.
   Not a profile: `$PROFILE` dot-sources `dotfiles.ps1`, so the profile itself
   can stay private and machine-local.
 

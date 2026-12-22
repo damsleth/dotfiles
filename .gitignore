@@ -108,6 +108,7 @@ btop-*/.config/btop/btop.conf
 btop-*/.config/btop/themes/
 nvim/.config/nvim/lazyvim.json
 nvim/.config/nvim/lua/dotfiles-theme.lua
+powershell/.config/powershell/dotconf.ps1
 vscode/Library/Application Support/Code/User/settings.json
 cmux/.config/cmux/cmux.json
 herdr/.config/herdr/config.toml

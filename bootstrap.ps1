@@ -17,8 +17,14 @@
               the same relative path. File-level, and a real file is never replaced.
     profile   point $PROFILE at the private overlay's profile, or write a small one that
               dot-sources ~/.config/powershell/dotfiles.ps1.
-    commands  `binlink FILE` the cross-platform scripts (pull-all, repo-sync, clone-repos, binlink):
-              shell scripts run through Git Bash, Python through the py launcher.
+    commands  `binlink FILE` the cross-platform scripts (pull-all, repo-sync, clone-repos,
+              binlink): shell scripts run through Git Bash, Python through py.
+    apply     run the Windows-safe renderers under Git Bash: `dotfiles apply pwsh nvim
+              app-state` (PowerShell's ~/.config/powershell/dotconf.ps1, nvim's files).
+              Not the full apply, so neither the `dotfiles` CLI nor the post-merge hook
+              is set up here: the private renderers (Claude, Codex, ...) still assume
+              macOS/Linux tooling. Rerun `bootstrap.ps1 -Only apply` after a pull or a
+              change to the settings layers.
 
     Symlinks need Developer Mode (Settings > System > For developers) or an elevated shell.
 
@@ -29,7 +35,7 @@
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
-    # packages, env, links, profile, commands; a list or one comma-separated string
+    # packages, env, links, profile, commands, apply; a list or one comma-separated string
     # (pwsh -File passes "links,profile" through as a single string)
     [string[]] $Only = @(),
     [string[]] $Skip = @(),
@@ -46,7 +52,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$Steps = 'packages', 'env', 'links', 'profile', 'commands'
+$Steps = 'packages', 'env', 'links', 'profile', 'commands', 'apply'
 $Only, $Skip = foreach ($list in $Only, $Skip) {
     $names = @($list -split ',' | ForEach-Object Trim | Where-Object { $_ })
     $bad = $names | Where-Object { $_ -notin $Steps }
@@ -230,6 +236,20 @@ if (Step 'commands') {
             py -3 (Join-Path $Dotfiles '_scripts/binlink.py') $s
             if ($LASTEXITCODE -ne 0) { Warn "binlink $s failed (see above)" }
         }
+    }
+}
+
+# ---------------------------------------------------------------- apply
+if (Step 'apply') {
+    # Named renderers only (see the help above): each name matches 26-pwsh, 25-nvim,
+    # 24-app-state and the private 54-nvim, all of which only touch files of their app.
+    $gitBash = Join-Path (Split-Path (Split-Path (Get-Command git).Source)) 'bin\bash.exe'
+    if (-not (Test-Path $gitBash)) { Warn "Git Bash not found at ${gitBash}: skipped dotfiles apply" }
+    elseif ($DryRun) { Did 'dotfiles apply pwsh nvim app-state' }
+    else {
+        $env:DOTFILES_PRIVATE = $Private ? (Fwd $Private) : $null
+        & $gitBash (Join-Path $Dotfiles '_scripts/dotfiles.sh') apply pwsh nvim app-state
+        if ($LASTEXITCODE -ne 0) { Warn 'dotfiles apply reported a problem (see above)' }
     }
 }
 

@@ -72,4 +72,16 @@ git -C "$R" show "$(git -C "$R" log -n1 --format=%H -- zsh/.zshrc)":zsh/.zshrc >
 DOTCONF_LIB="$R/_scripts/lib/dotconf.sh" bash "$R/_scripts/apply.d/00-zshrc.sh"
 eq "$(grep -c 'rc.zsh' "$T/.zshrc")" "0" "old .zshrc not double-sourced"
 
+# PowerShell renderer: nothing without ~/.config/powershell; then every layer key with
+# its effective value, single quotes doubled for PowerShell
+PS1="$XDG_CONFIG_HOME/powershell/dotconf.ps1"
+"$D" apply pwsh >/dev/null
+[[ ! -e $PS1 ]] || { echo "FAIL: dotconf.ps1 without ~/.config/powershell" >&2; exit 1; }
+mkdir -p "$XDG_CONFIG_HOME/powershell"
+"$D" set EDITOR "it's" --no-apply >/dev/null
+"$D" apply pwsh >/dev/null
+grep -qxF "\$env:EDITOR = 'it''s'" "$PS1" || { echo "FAIL: pwsh quoting" >&2; cat "$PS1" >&2; exit 1; }
+grep -qxF "\$env:BRAIN_DIR = '/b'" "$PS1" || { echo "FAIL: pwsh local.env value" >&2; exit 1; }
+grep -qxF "\$env:NET_IFACE = ''" "$PS1" || { echo "FAIL: pwsh empty default" >&2; exit 1; }
+
 echo "test-dotfiles: ok"

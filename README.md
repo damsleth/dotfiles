@@ -271,10 +271,13 @@ C:\code\dotfiles\bootstrap.ps1            # -DryRun to preview, -Only/-Skip to p
 
 `bootstrap.ps1` installs `_scripts/windows/winget-packages.txt` (the Brewfile's
 counterpart), persists `CODE_DIR`/`DOTFILES`/`BIN_DIR`/`XDG_CONFIG_HOME`/`XDG_STATE_HOME`,
-symlinks the `powershell`, `nvim` and `glow` packages into `$HOME` (no stow on
-Windows; needs Developer Mode), points `$PROFILE` at the private overlay's profile
-or writes one that loads `~/.config/powershell/dotfiles.ps1`, and links the
-cross-platform scripts into `~/.local/bin`.
+symlinks the `dotconf`, `powershell`, `nvim` and `glow` packages into `$HOME` (no
+stow on Windows; needs Developer Mode), points `$PROFILE` at the private overlay's
+profile or writes one that loads `~/.config/powershell/dotfiles.ps1`, links the
+cross-platform scripts into `~/.local/bin`, and renders the settings layers for
+PowerShell (`~/.config/powershell/dotconf.ps1`, by `_scripts/apply.d/26-pwsh.sh`),
+so pwsh sees the same `CODE_DIR`, `MODEL_*`, `EDITOR`... as zsh. Rerun
+`bootstrap.ps1 -Only apply` after a pull to refresh it.
 
 The scripts aren't ported: `pull-all`, `repo-sync` and `clone-repos` run as-is
 under Git Bash, and `binlink` writes a launcher pair per command on Windows

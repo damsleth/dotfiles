@@ -8,10 +8,14 @@ set -euo pipefail
 . "$DOTCONF_LIB"
 
 mkdir -p "$HOME/.local/bin"
-for cli in dotfiles appearance; do
-  want="$DOTFILES_DIR/_scripts/$cli.sh"
-  [[ "$(readlink "$HOME/.local/bin/$cli" 2>/dev/null)" == "$want" ]] || ln -sf "$want" "$HOME/.local/bin/$cli"
-done
+# Not on Windows (Git Bash): ln -s copies there, and the copy would go stale and
+# take the name from the launcher pair bootstrap.ps1 links with binlink.
+case ${OSTYPE:-} in msys* | cygwin*) ;; *)
+  for cli in dotfiles appearance; do
+    want="$DOTFILES_DIR/_scripts/$cli.sh"
+    [[ "$(readlink "$HOME/.local/bin/$cli" 2>/dev/null)" == "$want" ]] || ln -sf "$want" "$HOME/.local/bin/$cli"
+  done ;;
+esac
 # Set even before the private repo has pulled its hooks dir: the public repo
 # usually pulls first, and the private pull must then run its post-merge.
 if git -C "$DOTFILES_PRIVATE" rev-parse --git-dir >/dev/null 2>&1 \
