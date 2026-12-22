@@ -1,0 +1,8 @@
+# LF everywhere, whatever core.autocrlf says on the machine doing the checkout.
+# These files are read by bash/zsh on macOS, Linux and WSL, and a Windows
+# checkout is often read straight from WSL (/mnt/c/...), where a CR breaks
+# `set -o pipefail` and every #! line. PowerShell is happy with LF; only
+# cmd.exe insists on CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
