@@ -32,7 +32,8 @@ else
 
   # 1password (cached completion script calls compdef on line 2)
   op_completion_cache="${XDG_CACHE_HOME:-$HOME/.cache}/op_completion.zsh"
-  if [[ ! -r "$op_completion_cache" || "$(command -v op)" -nt "$op_completion_cache" ]]; then
+  # Not before op is there: an empty cache newer than a later installed op would stay empty.
+  if (( $+commands[op] )) && [[ ! -s "$op_completion_cache" || "$commands[op]" -nt "$op_completion_cache" ]]; then
     mkdir -p "${op_completion_cache:h}"
     op completion zsh >| "$op_completion_cache" 2>/dev/null
   fi

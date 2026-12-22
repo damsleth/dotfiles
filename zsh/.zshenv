@@ -23,6 +23,8 @@ unset _dc_load
 # hits the empty launchd agent and dies with "1Password: failed to fill whole
 # buffer". Interactive ssh already uses the IdentityAgent line in ssh_config.
 [[ "$OSTYPE" == darwin* ]] && : "${OP_AGENT_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"}"
+# Linux: the settings layers name the macOS path; the 1Password app there makes this one.
+[[ "$OSTYPE" == linux* && ! -S "${OP_AGENT_SOCK:-}" ]] && OP_AGENT_SOCK="$HOME/.1password/agent.sock"
 [[ -n "${OP_AGENT_SOCK:-}" && -S "$OP_AGENT_SOCK" ]] && export SSH_AUTH_SOCK="$OP_AGENT_SOCK"
 
 # Non-interactive shells skip env.zsh, so `ssh host omp …` found neither omp nor
