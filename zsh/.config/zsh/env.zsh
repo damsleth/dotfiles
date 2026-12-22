@@ -36,13 +36,16 @@ fi
 
 # SSLKEYLOGFILE logs TLS session keys - security risk, disabled unless debugging
 # export SSLKEYLOGFILE=$HOME/.sslkey.log
-export LC_COLLATE="en_US.UTF-8"
-export LC_CTYPE="en_US.UTF-8"
-export LC_MESSAGES="en_US.UTF-8"
-export LC_MONETARY="en_US.UTF-8"
-export LC_NUMERIC="en_US.UTF-8"
-export LC_TIME="en_US.UTF-8"
-export LC_ALL="en_US.UTF-8"
+# A Linux system with a locale of its own keeps it: LC_ALL would override its dates and paper size.
+if [[ "$ZSH_OS" == "macos" || -z "$LANG" || "$LANG" == (C|POSIX) ]]; then
+    export LC_COLLATE="en_US.UTF-8"
+    export LC_CTYPE="en_US.UTF-8"
+    export LC_MESSAGES="en_US.UTF-8"
+    export LC_MONETARY="en_US.UTF-8"
+    export LC_NUMERIC="en_US.UTF-8"
+    export LC_TIME="en_US.UTF-8"
+    export LC_ALL="en_US.UTF-8"
+fi
 CASE_SENSITIVE="false"
 HYPHEN_INSENSITIVE="true"
 ZSH_DISABLE_COMPFIX="true"
@@ -115,8 +118,8 @@ export HISTFILE="$XDG_STATE_HOME/zsh/history"
 [[ -d ${HISTFILE:h} ]] || mkdir -p ${HISTFILE:h} # zsh can't lock history in a missing dir
 export HOMEBREW_NO_ENV_HINTS=1 # hide homebrew auto update hints
 
-# DOTNET
-export DOTNET_ROOT=/usr/local/share/dotnet
+# DOTNET (Linux packages know their own root)
+[[ "$ZSH_OS" == "linux" ]] || export DOTNET_ROOT=/usr/local/share/dotnet
 
 # REA (Reverse Engineer Anything)
 export REA_NATIVE_PROVIDER=ghidra
@@ -128,11 +131,15 @@ export FNM_RESOLVE_ENGINES=true
 # PATHS
 # Keep PATH/path tied, exported, and unique across both array and string updates.
 typeset -gxTU PATH path
+# Linux: /usr/local wins over /usr, as the distributions have it. macOS keeps its order below.
+_path_local=()
+[[ "$ZSH_OS" == "linux" ]] && _path_local=(/usr/local/bin /usr/local/sbin)
 path=(
     "$HOME/bin"
     "$HOME/.local/bin"
     ${HOMEBREW_PREFIX:+"$HOMEBREW_PREFIX/bin"}
     ${HOMEBREW_PREFIX:+"$HOMEBREW_PREFIX/sbin"}
+    $_path_local
     /bin
     /sbin
     /usr/bin
@@ -154,6 +161,7 @@ path=(
     "$HOME/.antigravity/antigravity/bin"
     $path
 )
+unset _path_local
 # macOS-only app bundles
 if [[ "$ZSH_OS" == "macos" ]]; then
     path=(/Applications/Obsidian.app/Contents/MacOS $path)
