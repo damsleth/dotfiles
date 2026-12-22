@@ -30,4 +30,4 @@ unset _dc_load
 # Non-interactive shells skip env.zsh, so `ssh host omp …` found neither omp nor
 # the `bun` its `#!/usr/bin/env bun` shim needs. -U keeps env.zsh from duplicating.
 typeset -U path
-path=("$HOME/.local/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/bun/bin" $path)
+path=("$HOME/.local/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/bun/bin" "$HOME/.blood/bin" $path)
