@@ -25,21 +25,35 @@ Folding (h/l) and the sort (s) are saved there the moment you change them, even 
 Broken links (pointing into CODE_DIR or a folder at something that's gone) are listed on startup
 and by -l; o on a row relinks over one. Regular files in BIN_DIR are never overwritten.
 Env: BIN_DIR (default ~/.local/bin), CODE_DIR (default ~/code)
+
+Windows: a symlink can't run a script there (no #!), so a name is held by a launcher pair
+instead: <name>.ps1 for PowerShell and an extensionless <name> for Git Bash, both marked with
+a "# binlink: <target>" line. Shell scripts run through Git Bash, .py through the py launcher.
+.exe targets stay real symlinks (<name>.exe). zsh scripts are left out: nothing runs them.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import select
 import shutil
 import subprocess
 import stat
 import sys
-import termios
-import tty
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+IS_WIN = os.name == "nt"
+if IS_WIN:
+    import msvcrt
+    for _s in (sys.stdout, sys.stderr):   # a pipe gets the ANSI code page there, which has no → or ◉
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
+else:
+    import select
+    import termios
+    import tty
 
 try:
     import tomllib
@@ -80,6 +94,20 @@ SHELL_EXTS  = {".sh", ".bash", ".zsh"}   # a shell runs these through sh even wi
 SCRIPT_EXTS = SHELL_EXTS | {".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".lua"}
 VENV_NOISE  = re.compile(r"(python|pip)[\d.]*")
 SORTS       = ("added", "name", "folder")
+VENV_BIN    = "bin"
+
+# Windows: no exec bit, so these extensions are what makes a file a command; the name drops them
+WIN_BINARY_EXTS = {".exe", ".com"}                       # symlinked as-is
+WIN_NATIVE_EXTS = WIN_BINARY_EXTS | {".ps1", ".cmd", ".bat"}
+WIN_HOLDER_EXTS = ("", ".ps1", ".exe", ".com", ".cmd", ".bat")   # what can answer to a name on PATH
+SHIM_MARK       = "# binlink: "
+EXT_PROGS = {".sh": "bash", ".bash": "bash", ".zsh": "zsh", ".py": "python", ".js": "node", ".mjs": "node",
+             ".cjs": "node", ".ts": "node", ".ps1": "pwsh", ".cmd": "cmd", ".bat": "cmd", ".rb": "ruby",
+             ".pl": "perl", ".lua": "lua"}
+NAME_EXTS = SCRIPT_EXTS | WIN_NATIVE_EXTS if IS_WIN else SCRIPT_EXTS
+if IS_WIN:   # venvs keep their commands in Scripts\ next to python.exe, pip.exe and activate.*
+    VENV_NOISE = re.compile(r"(python|pythonw|pip)[\d.]*|activate|deactivate|activate_this|pydoc", re.I)
+    VENV_BIN = "Scripts"
 
 
 def _short(p: str | Path) -> str:
@@ -94,13 +122,19 @@ def _abs(p: str) -> str:
 def is_command(p: str) -> bool:
     name = os.path.basename(p)
     ext = os.path.splitext(name)[1].lower()
-    if name.startswith(".") or VENV_NOISE.fullmatch(name):
+    if name.startswith(".") or VENV_NOISE.fullmatch(os.path.splitext(name)[0] if IS_WIN else name):
         return False
     try:
         st = os.lstat(p)
     except OSError:
         return False
     if not stat.S_ISREG(st.st_mode):   # symlinks (venv python*) point elsewhere: link the real thing
+        return False
+    if IS_WIN:   # the exec bit is faked from the extension here, so it says nothing about scripts
+        if ext in WIN_NATIVE_EXTS:
+            return True
+        if (ext in SHELL_EXTS or _has_shebang(p)) and interpreter(p)[0] != "zsh":
+            return True
         return False
     if ext in SHELL_EXTS or (st.st_mode & 0o111 and (not ext or ext in SCRIPT_EXTS)):
         return True   # +x with any other extension is a .dylib, .so or a stray mode bit
@@ -109,6 +143,31 @@ def is_command(p: str) -> bool:
             return f.read(2) == b"#!"
     except OSError:
         return False
+
+
+def _has_shebang(p: str) -> bool:
+    try:
+        with open(p, "rb") as f:
+            return f.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def interpreter(p: str) -> list[str]:
+    """argv that runs script p on Windows: its #! line (through env, flags dropped), else its extension's program."""
+    try:
+        with open(p, "rb") as f:
+            first = f.read(256).split(b"\n", 1)[0].decode(errors="replace").strip()
+    except OSError:
+        first = ""
+    argv = first[2:].split() if first.startswith("#!") else []
+    if argv and os.path.basename(argv[0]) == "env":
+        argv = [a for a in argv[1:] if not a.startswith("-")]   # env -S uv run --script -> uv run --script
+    if not argv:
+        argv = [EXT_PROGS.get(os.path.splitext(p)[1].lower(), "bash")]
+    prog = re.sub(r"\.exe$", "", os.path.basename(argv[0]), flags=re.I)
+    prog = "python" if re.fullmatch(r"python[\d.]*", prog) else "bash" if prog in ("sh", "dash") else prog
+    return [prog, *argv[1:]]
 
 
 def project_scripts(venv: str) -> set[str] | None:
@@ -126,20 +185,27 @@ def scan(folder: str) -> list[str]:
     out = []
     for dirpath, dirs, files in os.walk(_abs(folder)):
         if "pyvenv.cfg" in files:                          # virtualenv: commands only in bin/
-            dirs[:], files = [d for d in dirs if d == "bin"], []
+            dirs[:], files = [d for d in dirs if d == VENV_BIN], []
         elif {"deps", ".fingerprint"} <= set(dirs):        # cargo profile dir: binaries sit on top
             dirs[:] = [d for d in dirs if d not in CARGO_JUNK]
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
         venv = os.path.dirname(dirpath)                    # bin/ reached from the venv or listed directly
-        names = project_scripts(venv) if os.path.basename(dirpath) == "bin" and os.path.isfile(os.path.join(venv, "pyvenv.cfg")) else None
+        names = project_scripts(venv) if os.path.basename(dirpath) == VENV_BIN and os.path.isfile(os.path.join(venv, "pyvenv.cfg")) else None
         out += [p for p in (os.path.join(dirpath, f) for f in sorted(files))
-                if is_command(p) and (names is None or os.path.basename(p) in names)]
+                if is_command(p) and (names is None or _venv_name(p) in names)]
     return out
+
+
+def _venv_name(p: str) -> str:
+    """Name a venv entry point goes by in [project.scripts]: Windows ones are <name>.exe."""
+    return os.path.splitext(os.path.basename(p))[0] if IS_WIN else os.path.basename(p)
 
 
 def _native_exe(p: str) -> bool:
     if os.path.islink(p):
         return False
+    if IS_WIN:   # no `file` there; a repo binary is <repo>.exe
+        return os.path.splitext(p)[1].lower() == ".exe"
     try:
         desc = subprocess.run(["file", "-b", "--", p], capture_output=True, text=True).stdout
     except OSError:   # no `file` (minimal Alpine): nothing auto-found
@@ -167,26 +233,144 @@ def repo_binaries() -> list[str]:
 
 def default_name(p: str) -> str:
     stem, ext = os.path.splitext(os.path.basename(p))
-    return stem if ext.lower() in SCRIPT_EXTS else os.path.basename(p)
+    return stem if ext.lower() in NAME_EXTS else os.path.basename(p)
+
+
+# ── links: a symlink per name; on Windows a launcher pair (see the docstring) ──
+
+def _shim_target(p: str) -> str | None:
+    """Target recorded in a Windows binlink launcher, None for any other file."""
+    try:
+        with open(p, "rb") as f:
+            head = f.read(1024).decode(errors="replace").splitlines()[:3]
+    except OSError:
+        return None
+    return next((l[len(SHIM_MARK):].strip() for l in head if l.startswith(SHIM_MARK)), None)
+
+
+def _entry_target(p: str | Path) -> str | None:
+    """Where a symlink or a launcher of ours points, as written; None when it's neither."""
+    if os.path.islink(p):
+        return os.readlink(p)
+    return _shim_target(str(p)) if IS_WIN and os.path.isfile(p) else None
+
+
+def _entry_real(p: str | Path) -> str | None:
+    if os.path.islink(p):
+        return os.path.realpath(p)
+    t = _shim_target(str(p)) if IS_WIN and os.path.isfile(p) else None
+    return os.path.realpath(t) if t else None
+
+
+def _held_by(name: str) -> list[Path]:
+    """The BIN_DIR entries answering to name: just name, or on Windows also its .ps1/.exe/... twins."""
+    return [p for p in (BIN_DIR / (name + e) for e in (WIN_HOLDER_EXTS if IS_WIN else ("",))) if os.path.lexists(p)]
+
+
+def holder(name: str) -> tuple[str | None, str | None]:
+    """("link", target) when name is held by a symlink/launcher, ("file", None) by anything else, else (None, None)."""
+    held = _held_by(name)
+    targets = [_entry_target(p) for p in held]
+    if not held:
+        return None, None
+    return ("file", None) if None in targets else ("link", targets[0])
+
+
+def link_real(name: str) -> str | None:
+    held = _held_by(name)
+    return _entry_real(held[0]) if held else None
+
+
+def _link_name(entry: str) -> str:
+    stem, ext = os.path.splitext(entry)
+    return stem if IS_WIN and ext.lower() in WIN_HOLDER_EXTS else entry
+
+
+def _managed() -> list[tuple[str, str]]:
+    """(name, resolved target) of every symlink in BIN_DIR, and on Windows every launcher of ours."""
+    out: list[tuple[str, str]] = []
+    if BIN_DIR.is_dir():
+        for e in sorted(os.scandir(BIN_DIR), key=lambda e: e.name):
+            real = _entry_real(e.path)
+            if real is not None and (_link_name(e.name), real) not in out:
+                out.append((_link_name(e.name), real))
+    return out
+
+
+def _git_bash() -> str:
+    git = shutil.which("git")
+    cand = os.path.join(os.path.dirname(os.path.dirname(git)), "bin", "bash.exe") if git else ""
+    return cand if os.path.isfile(cand) else r"C:\Program Files\Git\bin\bash.exe"
+
+
+def _launchers(path: str) -> tuple[str, str]:
+    """(PowerShell, Git Bash) launcher bodies that run path with its interpreter and pass args, stdin and exit code."""
+    psq = lambda s: "'" + s.replace("'", "''") + "'"
+    shq = lambda s: "'" + s.replace("'", "'\\''") + "'"
+    fwd = path.replace("\\", "/")
+    prog, *extra = interpreter(path)
+    if prog == "bash":
+        ps, sh = [_git_bash(), fwd], ["bash", fwd]
+    elif prog in ("pwsh", "cmd"):
+        ps, sh = [path], (["pwsh", "-NoLogo", "-NoProfile", "-File", fwd] if prog == "pwsh" else ["cmd", "//c", path])
+    elif prog == "python":
+        py = ["py", "-3"] if shutil.which("py") else ["python"]   # an explicit -3 beats the script's #!
+        ps = sh = [*py, *extra, path]
+    else:
+        ps = sh = [prog, *extra, path]
+    call = "& " + " ".join(map(psq, ps)) + " @args"
+    ps1 = (f"{SHIM_MARK}{path}\n# Generated by binlink: manage with binlink, not by hand.\n"
+           f"if ($MyInvocation.ExpectingInput) {{ $input | {call} }} else {{ {call} }}\nexit $LASTEXITCODE\n")
+    bash = f"#!/usr/bin/env bash\n{SHIM_MARK}{path}\nexec {' '.join(map(shq, sh))} \"$@\"\n"
+    return ps1, bash
+
+
+def make_link(path: str, name: str) -> None:
+    if not IS_WIN:
+        os.symlink(path, BIN_DIR / name)
+        return
+    ext = os.path.splitext(path)[1].lower()
+    if ext in WIN_BINARY_EXTS:
+        os.symlink(path, BIN_DIR / (name + ext))
+        return
+    made = []
+    try:
+        for dst, body in zip((BIN_DIR / (name + ".ps1"), BIN_DIR / name), _launchers(path)):
+            with open(dst, "x", encoding="utf-8", newline="\n") as f:   # x: never clobber anything
+                f.write(body)
+            made.append(dst)
+    except OSError:
+        for dst in made:
+            os.remove(dst)
+        raise
+
+
+def remove_link(name: str) -> None:
+    for p in _held_by(name):
+        if _entry_real(p) is not None:   # ours: a symlink or a launcher, never a plain file
+            os.remove(p)
+
+
+def rename_link(old: str, new: str, path: str) -> None:
+    if IS_WIN:   # launchers carry no name of their own: write the new pair, then drop the old one
+        make_link(path, new)
+        remove_link(old)
+    else:
+        os.rename(BIN_DIR / old, BIN_DIR / new)
 
 
 def current_links() -> dict[str, list[str]]:
-    """Resolved target -> names of the symlinks in BIN_DIR pointing at it."""
+    """Resolved target -> names in BIN_DIR (symlinks, or Windows launchers) pointing at it."""
     links: dict[str, list[str]] = {}
-    if BIN_DIR.is_dir():
-        for e in sorted(os.scandir(BIN_DIR), key=lambda e: e.name):
-            if e.is_symlink():
-                links.setdefault(os.path.realpath(e.path), []).append(e.name)
+    for name, real in _managed():
+        links.setdefault(real, []).append(name)
     return links
 
 
 def broken_links(folders: list[str]) -> list[tuple[str, str]]:
-    """(name, target) of the dangling symlinks in BIN_DIR that point into CODE_DIR or a folder."""
-    roots = tuple(os.path.realpath(p) + os.sep for p in [CODE_DIR, *map(_abs, folders)])
-    if not BIN_DIR.is_dir():
-        return []
-    return [(e.name, os.path.realpath(e.path)) for e in sorted(os.scandir(BIN_DIR), key=lambda e: e.name)
-            if e.is_symlink() and not os.path.exists(e.path) and os.path.realpath(e.path).startswith(roots)]
+    """(name, target) of the dangling links in BIN_DIR that point into CODE_DIR or a folder."""
+    roots = tuple(os.path.normcase(os.path.realpath(p) + os.sep) for p in [CODE_DIR, *map(_abs, folders)])
+    return [(n, t) for n, t in _managed() if not os.path.exists(t) and os.path.normcase(t).startswith(roots)]
 
 
 def load_config() -> dict:
@@ -271,11 +455,23 @@ def taken(rows: list[Row], row: ToolRow, name: str) -> str | None:
     if any(r is not row and isinstance(r, ToolRow) and r.want and r.name == name for r in rows):
         return f"another file is already set to link as {name}"
     dst = BIN_DIR / name
-    if dst.is_symlink() and name not in row.linked and not row.force:
-        return f"{_short(dst)} already exists → {_short(os.readlink(dst))}; o to overwrite, r to rename"
-    if os.path.lexists(dst) and not dst.is_symlink():
+    kind, target = holder(name)
+    if kind == "link" and name not in row.linked and not row.force:
+        return f"{_short(dst)} already exists → {_short(target)}; o to overwrite, r to rename"
+    if kind == "file":
         return f"{_short(dst)} already exists (not a link); r to pick another name"
     return None
+
+
+def link_new(path: str, name: str) -> str:
+    """Link path as name (chmod +x first where that means something); returns the log note."""
+    note = ""
+    mode = os.stat(path).st_mode
+    if not IS_WIN and not mode & 0o100:
+        os.chmod(path, mode | 0o111)
+        note = f"  {DIM}(chmod +x){RESET}"
+    make_link(path, name)
+    return note
 
 
 def apply(rows: list[Row]) -> list[str]:
@@ -286,25 +482,20 @@ def apply(rows: list[Row]) -> list[str]:
         try:
             if not r.want:
                 for n in r.linked:
-                    if os.path.realpath(BIN_DIR / n) == r.real:   # recheck right before deleting
-                        os.remove(BIN_DIR / n)
+                    if link_real(n) == r.real:   # recheck right before deleting
+                        remove_link(n)
                 log.append(f"{RED}unlinked{RESET}  {', '.join(r.linked)}")
                 continue
             dst = BIN_DIR / r.name
-            if r.force and dst.is_symlink():   # recheck: only ever a link, never a file
-                os.remove(dst)
-            if os.path.lexists(dst):
+            if r.force and holder(r.name)[0] == "link":   # recheck: only ever a link, never a file
+                remove_link(r.name)
+            if holder(r.name)[0]:
                 log.append(f"{YELLOW}skipped{RESET}   {r.name}: {_short(dst)} already exists")
             elif r.linked:
-                os.rename(BIN_DIR / r.linked[0], dst)
+                rename_link(r.linked[0], r.name, r.path)
                 log.append(f"{GREEN}renamed{RESET}   {r.linked[0]} → {r.name}")
             else:
-                mode = os.stat(r.path).st_mode
-                note = ""
-                if not mode & 0o100:
-                    os.chmod(r.path, mode | 0o111)
-                    note = f"  {DIM}(chmod +x){RESET}"
-                os.symlink(r.path, dst)
+                note = link_new(r.path, r.name)
                 log.append(f"{GREEN}linked{RESET}    {r.name} → {_short(r.path)}{note}")
         except OSError as e:
             log.append(f"{RED}failed{RESET}    {r.name}: {e}")
@@ -313,8 +504,33 @@ def apply(rows: list[Row]) -> list[str]:
 
 # ── TUI (same keys and frame as freespace -c) ─────────────────────────────────
 
+def _read_key_win() -> str:
+    """_read_key on a Windows console: arrows arrive as a 0xE0/0x00 prefix + scan code, or as VT
+    sequences when the host left VT input on; Ctrl+C arrives as KeyboardInterrupt."""
+    size = shutil.get_terminal_size()
+    try:
+        while not msvcrt.kbhit():
+            if shutil.get_terminal_size() != size:
+                return ""
+            time.sleep(0.03)
+        key = msvcrt.getwch()
+        if key in ("\x00", "\xe0"):
+            return {"H": "\x1b[A", "P": "\x1b[B", "M": "\x1b[C", "K": "\x1b[D"}.get(msvcrt.getwch(), "")
+        if key == "\x1b":
+            for _ in range(2):
+                time.sleep(0.01)
+                if not msvcrt.kbhit():
+                    break
+                key += msvcrt.getwch()
+        return key
+    except KeyboardInterrupt:
+        return "\x03"
+
+
 def _read_key() -> str:
     """One keypress. "" when the terminal was resized (the caller redraws), "q" on EOF."""
+    if IS_WIN:
+        return _read_key_win()
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     size = shutil.get_terminal_size()
@@ -399,8 +615,8 @@ def _row_line(rows: list[Row], row: Row, is_cur: bool, width: int) -> str:
                else f"  {GREEN}← will link{RESET}" if not row.linked
                else f"  {YELLOW}← rename from {row.linked[0]}{RESET}")
         if row.want and row.force:
-            tag += f"  {YELLOW}(overwrites {_short(os.readlink(BIN_DIR / row.name))}){RESET}" \
-                if (BIN_DIR / row.name).is_symlink() else ""
+            kind, target = holder(row.name)
+            tag += f"  {YELLOW}(overwrites {_short(target)}){RESET}" if kind == "link" else ""
     name = f"{names:<{width}}" if row.want else f"{DIM}{names:<{width}}{RESET}"
     if len(_kids(rows, row.folder)) == 1:   # lone file stands in for its folder
         return f"{mark}{dot}  {name}  {DIM}({_short(row.path)}){RESET}{tag}"
@@ -470,7 +686,8 @@ def _interactive(cfg: dict) -> list[str] | None:
     idle = (f"Broken links: {', '.join(f'{n} → {_short(t)}' for n, t in broken)}  (o on a row relinks over one)"
             if broken else None)   # shown whenever no other message is
     message = idle
-    if f"{BIN_DIR}" not in os.environ.get("PATH", "").split(os.pathsep):
+    norm = lambda p: os.path.normcase(os.path.normpath(p))
+    if norm(str(BIN_DIR)) not in {norm(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p}:
         message = f"{_short(BIN_DIR)} is not in $PATH: links work but aren't callable until it is."
 
     sys.stdout.write("\033[?1049h\033[?7l\033[?25l")
@@ -532,7 +749,7 @@ def _interactive(cfg: dict) -> list[str] | None:
 
             elif key == "o" and isinstance(row, ToolRow):
                 dst = BIN_DIR / row.name
-                row.force = dst.is_symlink() and row.name not in row.linked
+                row.force = holder(row.name)[0] == "link" and row.name not in row.linked
                 why = taken(rows, row, row.name) if row.force else f"no other link at {_short(dst)} to overwrite"
                 if why:
                     row.force, message = False, why
@@ -543,9 +760,10 @@ def _interactive(cfg: dict) -> list[str] | None:
                 new = _prompt_inline(f"Link {os.path.basename(row.path)} as", row.name)
                 # typing a name a foreign symlink holds is the overwrite; the row tag says so before enter
                 old_force = row.force
-                row.force = bool(new) and (BIN_DIR / new).is_symlink() and new not in row.linked
-                why = new and taken(rows, row, new)
-                if not new or "/" in new or new.startswith("."):
+                bad = not new or "/" in new or os.sep in new or new.startswith(".")
+                row.force = not bad and holder(new)[0] == "link" and new not in row.linked
+                why = not bad and taken(rows, row, new)
+                if bad:
                     row.force, message = old_force, "Rename cancelled."
                 elif why:
                     row.force, message = old_force, why
@@ -613,6 +831,8 @@ def link_file(arg: str) -> None:
 
 
 def main() -> None:
+    if IS_WIN:
+        os.system("")   # turns on VT processing, so the escape codes render on a plain console too
     args = sys.argv[1:]
     if args in (["-h"], ["--help"]):
         print(__doc__.strip())

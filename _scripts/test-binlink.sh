@@ -4,6 +4,70 @@
 # ponytail: fake HOME + BIN_DIR in a tmpdir, keys fed straight into _interactive. Run: ./test-binlink.sh
 set -euo pipefail
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/binlink.py"
+
+# Windows (Git Bash): links are launcher pairs and .exe symlinks, so it gets its own checks,
+# which also run the generated launchers through pwsh and Git Bash.
+case "${OSTYPE:-}" in msys*|cygwin*)
+py -3 -I -B - "$(cygpath -w "$S")" >/dev/null <<'PY'
+import os, shutil, subprocess, sys, tempfile, types
+from importlib.machinery import SourceFileLoader
+T = tempfile.mkdtemp()
+try:
+    os.environ.update(USERPROFILE=T, HOME=T, CODE_DIR=T + r"\src", BIN_DIR=T + r"\bin", XDG_CONFIG_HOME=T + r"\.config")
+    b = sys.modules["b"] = types.ModuleType("b"); SourceFileLoader("b", sys.argv[1]).exec_module(b)
+    S, B = T + r"\src\scripts", T + r"\bin"
+    os.makedirs(S); os.makedirs(T + r"\src\pj\.venv\Scripts"); os.makedirs(B)
+    w = lambda p, s: open(p, "w", newline="\n").write(s)
+    w(S + r"\a.sh", 'echo "a:$1"\n')                                   # .sh: Git Bash
+    w(S + r"\b.py", "#!/usr/bin/env python3\nimport sys\nprint('b:' + sys.argv[1]); sys.exit(7)\n")
+    w(S + r"\c.py", "print(1)\n")                                      # plain module: not a command
+    w(S + r"\x.ps1", "'x'\n")
+    w(S + r"\z.zsh", "echo z\n")                                       # nothing runs zsh here
+    w(S + r"\lib.dll", "MZ")
+    shutil.copy(shutil.which("whoami"), S + r"\tool.exe")
+    w(T + r"\src\pj\.venv\pyvenv.cfg", ""); w(T + r"\src\pj\pyproject.toml", '[project.scripts]\npj = "pj:main"\n')
+    for f in ("pj.exe", "ruff.exe", "python.exe", "activate.bat", "Activate.ps1"):
+        w(T + r"\src\pj\.venv\Scripts" + "\\" + f, "MZ")
+    names = lambda ps: sorted(os.path.basename(p) for p in ps)
+    assert names(b.scan(S)) == ["a.sh", "b.py", "tool.exe", "x.ps1"], b.scan(S)
+    assert names(b.scan(T + r"\src\pj")) == ["pj.exe"], b.scan(T + r"\src\pj")
+    assert b.default_name(S + r"\tool.exe") == "tool" and b.default_name(S + r"\x.ps1") == "x"
+
+    w(B + r"\c.cmd", "mine\n")                                         # a regular file holds "c"
+    assert b.holder("c") == ("file", None) and b.holder("a") == (None, None)
+    os.makedirs(T + r"\src\zap\out"); shutil.copy(shutil.which("whoami"), T + r"\src\zap\out\zap.exe")
+    assert b.repo_binaries() == [T + r"\src\zap\out\zap.exe"], b.repo_binaries()   # <repo>.exe, no `file` needed
+
+    b._render = lambda *a, **k: 0
+    def drive(keys, prompts=()):
+        b._read_key, p = iter(keys).__next__, iter(prompts)
+        b._prompt_inline = lambda *a: next(p)
+        return b._interactive(b.load_config())
+    b.save_config({"folders": [r"~\src\scripts"]})
+    # rows: 0 folder, 1 a.sh, 2 b.py, 3 tool.exe, 4 x.ps1, then the auto ~\src row for zap.exe
+    drive(["j", " ", "j", " ", "j", " ", "\r"])                         # link a, b, tool
+    assert sorted(os.listdir(B)) == ["a", "a.ps1", "b", "b.ps1", "c.cmd", "tool.exe"], os.listdir(B)
+    assert os.path.islink(B + r"\tool.exe") and b.holder("a")[0] == "link"
+    assert b.current_links()[os.path.realpath(S + r"\a.sh")] == ["a"], b.current_links()
+
+    run = lambda *argv: subprocess.run(argv, capture_output=True, text=True)
+    r = run("pwsh", "-NoProfile", "-File", B + r"\a.ps1", "hi");  assert r.stdout.strip() == "a:hi", r
+    r = run("pwsh", "-NoProfile", "-File", B + r"\b.ps1", "yo");  assert (r.stdout.strip(), r.returncode) == ("b:yo", 7), r
+    r = run(b._git_bash(), B.replace("\\", "/") + "/b", "sh");    assert (r.stdout.strip(), r.returncode) == ("b:sh", 7), r
+    r = run(b._git_bash(), B.replace("\\", "/") + "/a", "sh");    assert r.stdout.strip() == "a:sh", r
+
+    drive(["j", " ", "j", "r", "\r"], prompts=["bee"])                 # unlink a, rename b -> bee
+    assert sorted(os.listdir(B)) == ["bee", "bee.ps1", "c.cmd", "tool.exe"], os.listdir(B)
+    r = run("pwsh", "-NoProfile", "-File", B + r"\bee.ps1", "z");   assert r.stdout.strip() == "b:z", r
+    assert drive(["j", "j", "j", "j", "r", "\r"], prompts=["c"]) == []  # x as "c": held by c.cmd, refused
+    os.remove(S + r"\a.sh"); b.link_file(S + r"\x.ps1"); os.remove(S + r"\x.ps1")
+    assert b.broken_links([S]) == [("x", os.path.realpath(S + r"\x.ps1"))], b.broken_links([S])
+finally:
+    shutil.rmtree(T, ignore_errors=True)
+PY
+echo "binlink self-check (windows): OK"; exit 0 ;;
+esac
+
 T="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 export HOME="$T" CODE_DIR="$T/src" BIN_DIR="$T/bin" XDG_CONFIG_HOME="$T/.config"
 cd "$T"
