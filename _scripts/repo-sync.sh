@@ -75,7 +75,8 @@ while IFS= read -r rel; do REPOS+=("$rel"); done < <(discover_repos)
 # config: store the *deselected* repos, so new clones join the sync by default.
 EXCLUDED=()
 if [ -f "$CONFIG_FILE" ]; then
-  while IFS= read -r rel; do [ -n "$rel" ] && EXCLUDED+=("$rel"); done \
+  # ${rel%$'\r'}: a native Windows jq.exe (Git Bash) ends its -r lines with CRLF
+  while IFS= read -r rel; do rel=${rel%$'\r'}; [ -n "$rel" ] && EXCLUDED+=("$rel"); done \
     < <(jq -r '.excluded[]? // empty' "$CONFIG_FILE" 2>/dev/null)
 fi
 is_excluded() {
