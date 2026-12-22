@@ -431,8 +431,8 @@ lf () {
     fi
 }
 
-# get the current working directory of a process by its PID
-pwdx() {
+# get the current working directory of a process by its PID (Linux has a pwdx of its own; keep it where lsof is missing)
+(( $+commands[lsof] )) && pwdx() {
   # note: NF is the number of columns, so $NF gives us the last column
   lsof -a -p $1 -d cwd -n | tail -1 | awk '{print $1, "\t", $NF}'
 }

@@ -18,7 +18,7 @@ net_iface() {
 bandwidth() { sudo bandwhich -i "$(net_iface)"; }
 alias bw="bandwidth" # alias for bandwidth
 alias brewlist='brew desc $(brew list --installed-on-request) | fzf -e -i' # list installed Homebrew packages with descriptions
-alias cal="ncal -w3" # calendar with week numbers
+(( $+commands[ncal] )) && alias cal="ncal -w3" # calendar with week numbers
 alias cat0="/bin/cat $*" # use system cat with all args
 alias ch="code ." # open current dir in VS Code Insiders
 alias cleanupds="find . -type f -name '*.DS_Store' -ls -delete" # remove .DS_Store files recursively
@@ -59,7 +59,7 @@ alias glo="git log --oneline --graph --all" # git log in a compact, visual forma
 alias globals="npm list -g --depth=0" # list global npm packages
 alias hs="http-server ./" # serve current dir over HTTP
 alias i="arch -x86_64" # run command under x86_64 architecture
-alias ip="dig +short myip.opendns.com @resolver1.opendns.com" # get public IP
+(( $+commands[dig] )) && alias ip="dig +short myip.opendns.com @resolver1.opendns.com" # get public IP; without dig, Linux keeps its own ip
 ipl() { ifconfig "$(net_iface)" | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'; }
 alias karabiner="code ~/.config/karabiner/" # edit Karabiner config
 alias kittyconf="code ~/.config/kitty/kitty.conf" # edit Kitty config
