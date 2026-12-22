@@ -1,0 +1,55 @@
+# winget-packages.txt - the Windows counterpart of the Brewfile.
+#
+# One winget package ID per line; everything after `#` is a comment. Read by
+# bootstrap.ps1, which runs `winget install -e --id <ID>` for each one not
+# already installed. Commented-out IDs are the REVIEW block, as in the Brewfile:
+# uncomment to keep, delete to drop.
+#
+# Find an ID: winget search <name>   Check one: winget show -e --id <ID>
+
+# ============================================================================
+# Shell & CLI (mirrors the Brewfile "Shell & CLI" block)
+# ============================================================================
+Starship.Starship            # prompt, same starship.toml as zsh
+junegunn.fzf
+sharkdp.bat
+eza-community.eza
+sharkdp.fd
+BurntSushi.ripgrep.MSVC      # rg
+jqlang.jq                    # repo-sync needs it
+ajeetdsouza.zoxide           # `j` - stands in for autojump, which has no Windows build
+Neovim.Neovim                # reads ~/.config/nvim once XDG_CONFIG_HOME is set
+JesseDuffield.lazygit
+aristocratos.btop4win
+gokcehan.lf
+charmbracelet.glow
+Fastfetch-cli.Fastfetch
+
+# ============================================================================
+# Git & dev tools
+# ============================================================================
+Git.Git                      # also provides Git Bash, which runs _scripts/*.sh
+GitHub.cli
+koalaman.shellcheck
+
+# ============================================================================
+# Languages
+# ============================================================================
+Schniz.fnm                   # Node version manager
+Python.Python.3.13           # runs binlink.py / freespace.py
+# astral-sh.uv
+# pypa.pipx
+# GoLang.Go
+# Rustlang.Rustup
+
+# ============================================================================
+# REVIEW - on the Mac, not obviously wanted on every Windows box
+# ============================================================================
+# Microsoft.AzureCLI
+# dandavison.delta
+# AlDanial.Cloc
+# trippy.trippy
+# GNU.Wget2
+# Gyan.FFmpeg
+# yt-dlp.yt-dlp
+# JohnMacFarlane.Pandoc

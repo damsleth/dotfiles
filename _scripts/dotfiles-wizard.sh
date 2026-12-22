@@ -36,6 +36,7 @@ PIPX_MANIFEST="$SCRIPT_DIR/pipx-packages.txt"
 PACKAGES=(
   "dotconf|Shell|all|min,rec,all|Layered settings (~/.config/dotfiles) behind \`dotfiles set\`: theme, fonts, editor, models, paths"
   "zsh|Shell|all|min,rec,all|Zsh config — starship prompt, aliases, functions, completions"
+  "powershell|Shell|all|all|PowerShell base profile — starship, zoxide, fnm, aliases (~/.config/powershell)"
   "vim|Editors|all|min,rec,all|Vim config (~/.vimrc)"
   "nvim|Editors|all|rec,all|Neovim, LazyVim-based (~/.config/nvim)"
   "npm|CLI tools|all|rec,all|npm XDG config (~/.config/npm/npmrc)"

@@ -129,8 +129,16 @@ feature branches or PRs.
    - Ubuntu VPS (zsh, apt)
    - WSL on Windows (zsh)
    - Alpine Linux (zsh, apk; often root-only, musl so Node comes from apk not fnm)
+   - native Windows (PowerShell 7, winget, Git Bash for `_scripts/*.sh`)
 
    macOS-only packages: `karabiner`, `vscode`
+
+   On Windows, `bootstrap.ps1` (repo root) replaces stow: it symlinks the files of
+   a short package list (`powershell`, `nvim`, `glow`) into `$HOME`. Don't port a
+   `_scripts/*.sh` to PowerShell - keep it POSIX and runnable under Git Bash
+   (no GNU-only flags beyond what Git for Windows ships), and let binlink's
+   Windows launchers make it callable from pwsh. Everything stays LF
+   (`.gitattributes`); only `.cmd`/`.bat` are CRLF.
 
    `zsh` package is cross-platform - use `$OSTYPE` checks in shell scripts where needed.
 
@@ -304,8 +312,14 @@ Helper scripts (executable, not stow packages):
   (`~/code/<repo>/**/<repo>`, ≤3 dirs deep, Mach-O/ELF per `file`) are listed without a folder;
   `binlink FILE` or `a` with a file path links any single file. Folders live
   in `~/.config/binlink/config.json`, seeded on first run from existing links.
-  Never overwrites a regular file. `-l` lists managed links. Self-check:
-  `_scripts/test-binlink.sh`. Itself symlinked to `~/.local/bin/binlink`.
+  Never overwrites a regular file. `-l` lists managed links. On Windows a link
+  is a launcher pair instead of a symlink: `name.ps1` (pwsh) + extensionless
+  `name` (Git Bash), each with a `# binlink: <target>` marker line; shell
+  scripts run via Git's `bash.exe`, `.py` via `py -3`, `.exe` targets stay real
+  symlinks, zsh scripts are skipped, and a repo binary is `<repo>.exe` (no
+  `file` there). All Windows behaviour sits behind `IS_WIN`; POSIX is unchanged.
+  Self-check: `_scripts/test-binlink.sh` (has a Windows section, run it from
+  Git Bash). Itself symlinked to `~/.local/bin/binlink`.
 
 - `_scripts/freespace.py` - reclaim disk space from caches, trash and dev
   build artifacts; `-n` dry run, `-c` config TUI (`~/.config/freespace/`).
@@ -386,6 +400,20 @@ Windows-only (PowerShell) utilities. Self-contained collection; not part of any
 `uname`-gated bootstrap. Each util lives in its own subfolder with a README; run
 its `Install.ps1` (uses `$PSScriptRoot`, so it registers against this checkout).
 Generated runtime artifacts are gitignored per-util.
+
+- `bootstrap.ps1` (repo root) - the Windows bootstrap: winget packages, user
+  env vars, package links, `$PROFILE`, binlink launchers. Idempotent; `-DryRun`,
+  `-Only`/`-Skip packages,env,links,profile,commands`.
+
+- `_scripts/windows/winget-packages.txt` - curated winget IDs, the Brewfile's
+  Windows counterpart (commented IDs are the REVIEW block). The private
+  overlay's `_scripts/windows/winget-packages.txt` is installed too if present.
+
+- `powershell/.config/powershell/{dotfiles,alias}.ps1` - the shared pwsh base
+  (env fallbacks, fnm, starship with the zsh `starship.toml`, zoxide as `j`,
+  PSReadLine) and the portable subset of the zsh aliases under the same names.
+  Not a profile: `$PROFILE` dot-sources `dotfiles.ps1`, so the profile itself
+  can stay private and machine-local.
 
 - `_scripts/windows/info-wallpaper/` - dynamic desktop wallpaper showing host /
   session / RDP source IP / local + external IP / Tailscale + WSL status.

@@ -4,8 +4,9 @@ Cross-platform dotfiles by [@damsleth](https://github.com/damsleth), managed
 with [GNU Stow](https://www.gnu.org/software/stow/). Zsh + Starship (no
 oh-my-zsh), Neovim, modern terminals, and a batteries-included CLI toolbox.
 
-Works across macOS (zsh), Ubuntu (zsh), WSL and Alpine. Packages come from
-**Homebrew + mas** on macOS, **apt + snap** on Debian/Ubuntu/WSL and **apk** on Alpine.
+Works across macOS (zsh), Ubuntu (zsh), WSL, Alpine and native Windows (PowerShell 7).
+Packages come from **Homebrew + mas** on macOS, **apt + snap** on Debian/Ubuntu/WSL,
+**apk** on Alpine and **winget** on Windows (see *Windows* below).
 
 **New here?** Clone it, run `./bootstrap.sh`, and pick what you want from the
 checkbox wizard — start with the **Minimal** or **Recommended** preset and toggle
@@ -35,6 +36,7 @@ Package contents mirror the home directory structure.
 dotfiles/
 ├── dotconf/      → ~/.config/dotfiles/              (settings layers, see below)
 ├── zsh/          → ~/.zshenv, ~/.config/zsh/        (Starship prompt, aliases, functions)
+├── powershell/   → ~/.config/powershell/            (same prompt + aliases for pwsh)
 ├── vim/          → ~/.vimrc
 ├── nvim/         → ~/.config/nvim/                 (LazyVim-based)
 ├── npm/          → ~/.config/npm/npmrc
@@ -255,6 +257,33 @@ On Linux/WSL, skip those packages in `bootstrap.sh` or just don't stow them.
 Settings Sync is the canonical restore path for settings and extensions.
 
 The `zsh` package is cross-platform - shell config uses `$OSTYPE` checks internally where needed.
+
+### Windows
+
+Native Windows gets the same commands and the same prompt as the zsh boxes,
+from PowerShell 7:
+
+```powershell
+winget install -e --id Git.Git; winget install -e --id Microsoft.PowerShell
+git clone https://github.com/damsleth/dotfiles.git C:\code\dotfiles
+C:\code\dotfiles\bootstrap.ps1            # -DryRun to preview, -Only/-Skip to pick steps
+```
+
+`bootstrap.ps1` installs `_scripts/windows/winget-packages.txt` (the Brewfile's
+counterpart), persists `CODE_DIR`/`DOTFILES`/`BIN_DIR`/`XDG_CONFIG_HOME`/`XDG_STATE_HOME`,
+symlinks the `powershell`, `nvim` and `glow` packages into `$HOME` (no stow on
+Windows; needs Developer Mode), points `$PROFILE` at the private overlay's profile
+or writes one that loads `~/.config/powershell/dotfiles.ps1`, and links the
+cross-platform scripts into `~/.local/bin`.
+
+The scripts aren't ported: `pull-all`, `repo-sync` and `clone-repos` run as-is
+under Git Bash, and `binlink` writes a launcher pair per command on Windows
+(`name.ps1` for PowerShell, extensionless `name` for Git Bash), so `pull-all`
+is the same command on every machine. Note that a plain `bash` on Windows is
+WSL's; the launchers call Git's `bash.exe` explicitly.
+
+`.gitattributes` keeps everything LF regardless of `core.autocrlf`, so a Windows
+checkout stays readable from WSL.
 
 ## Refreshing captured state
 
